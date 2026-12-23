@@ -684,7 +684,7 @@
     // 退出登录
     var logout = $("logout");
     if (logout) logout.addEventListener("click", function () {
-      if (confirm("确认退出登录？")) { window.location.href = "/api/logout"; }
+      if (confirm("确认退出登录？")) { window.location.href = "/api/v1/logout"; }
     });
 
     // 初始加载

@@ -41,6 +41,7 @@ logs/
 # ===== 备份文件 =====
 *.bak
 *.bak[0-9]*
+*.bak_*
 *~
 _backup/
 **/_backup/
@@ -50,6 +51,7 @@ _backup/
 .env.*
 !.env.example
 htw.env
+campus.env
 *.pem
 *.key
 

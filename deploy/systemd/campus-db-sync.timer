@@ -1,0 +1,12 @@
+[Unit]
+Description=每日 03:30 触发 campus_pro 双机数据库同步
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+# 关机 / 窗口期错过后，开机补跑一次
+Persistent=true
+RandomizedDelaySec=300
+Unit=campus-db-sync.service
+
+[Install]
+WantedBy=timers.target

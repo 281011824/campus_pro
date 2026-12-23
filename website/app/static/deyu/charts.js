@@ -234,46 +234,157 @@
     return makeChart(el, root, render, opts);
   }
 
-  /* ---------------- 班级对比：横向正负条形 + 区间标签（无排名） ---------------- */
+  /* ---------------- 班级净分对比：排序发散条形 + 排名梯队 ---------------- */
   /* classes: [{class_id,name,grade,student_count,positive,negative,net,band}] */
+  var CLASS_METRICS = {
+    net: {
+      label: "净分",
+      value: function (r) { return num(r.net); },
+      fmt: function (v) { return signed(Math.round(v)); }
+    },
+    positive: {
+      label: "加分",
+      value: function (r) { return Math.max(0, num(r.positive)); },
+      fmt: function (v) { return signed(Math.round(v)); }
+    },
+    negative: {
+      label: "扣分",
+      value: function (r) { return Math.min(0, num(r.negative)); },
+      fmt: function (v) { return signed(Math.round(v)); }
+    },
+    percap: {
+      label: "人均净分",
+      value: function (r) {
+        var n = num(r.student_count);
+        return n ? num(r.net) / n : 0;
+      },
+      fmt: function (v) { return (v > 0 ? "+" : "") + v.toFixed(1); }
+    }
+  };
+
+  function metricOf(key) { return CLASS_METRICS[key] || CLASS_METRICS.net; }
+
+  function classRows(rows, metricKey) {
+    var def = metricOf(metricKey);
+    return (rows || []).filter(function (r) {
+      return r && (r.name || r.class_id);
+    }).map(function (r) {
+      return { row: r, value: def.value(r) };
+    }).sort(function (a, b) {
+      if (b.value !== a.value) return b.value - a.value;
+      if (num(b.row.net) !== num(a.row.net)) return num(b.row.net) - num(a.row.net);
+      return String(a.row.name || a.row.class_id)
+        .localeCompare(String(b.row.name || b.row.class_id), "zh-Hans-CN");
+    });
+  }
+
+  function tipLine(box, label, value, tone) {
+    var line = h("div", "dc-tip-line");
+    line.appendChild(h("span", "dc-tip-label", label));
+    line.appendChild(h("b", "dc-tip-val" + (tone ? " " + tone : ""), value));
+    box.appendChild(line);
+  }
+
   function classBars(el, classes, opts) {
     var root = mount(el, "dc-bars");
     function render(node, rows, o) {
       o = o || {};
-      rows = (rows || []).filter(function (r) { return r && (r.name || r.class_id); });
-      if (!rows.length) { empty(node, "该周期暂无班级统计数据", o.emptyAction); return; }
-      var max = Math.max(1, Math.max.apply(null, rows.map(function (r) {
-        return Math.abs(num(r.net));
+      var metricKey = CLASS_METRICS[o.metric] ? o.metric : "net";
+      var def = metricOf(metricKey);
+      var data = classRows(rows, metricKey);
+      if (!data.length) { empty(node, "该周期暂无班级统计数据", o.emptyAction); return; }
+
+      var legend = h("div", "dc-bar-head");
+      legend.appendChild(h("span", "dc-bar-head-label", "按" + def.label + "降序 · 排名仅用于分析"));
+      var axis = h("span", "dc-bar-axis");
+      axis.appendChild(h("i", "is-neg", "扣分 ←"));
+      axis.appendChild(h("i", "is-zero", "0"));
+      axis.appendChild(h("i", "is-pos", "→ 加分"));
+      legend.appendChild(axis);
+      node.appendChild(legend);
+
+      var maxAbs = Math.max(1, Math.max.apply(null, data.map(function (d) {
+        return Math.abs(d.value);
       })));
-      rows.forEach(function (r) {
-        var net = num(r.net);
+
+      var tip = h("div", "dc-tip");
+      tip.hidden = true;
+      node.appendChild(tip);
+
+      function placeTip(rowEl, evt) {
+        var nr = node.getBoundingClientRect();
+        var x = (evt && evt.clientX ? evt.clientX - nr.left : rowEl.offsetLeft) + 14;
+        var y = (evt && evt.clientY ? evt.clientY - nr.top : rowEl.offsetTop) + 14;
+        tip.style.left = Math.max(8, Math.min(Math.max(8, nr.width - 230), x)) + "px";
+        tip.style.top = (y + 8) + "px";
+      }
+
+      function showTip(rowEl, d, evt) {
+        var r = d.row;
+        clear(tip);
+        tip.appendChild(h("div", "dc-tip-title",
+          (r.name || r.class_id) + (r.grade ? " · " + r.grade + "级" : "")));
+        tipLine(tip, "排名", "第 " + (data.indexOf(d) + 1) + " 名", "is-rank");
+        tipLine(tip, def.label, def.fmt(d.value), d.value >= 0 ? "is-pos" : "is-neg");
+        tipLine(tip, "净分", signed(num(r.net)), num(r.net) >= 0 ? "is-pos" : "is-neg");
+        tipLine(tip, "加分 / 扣分", signed(num(r.positive)) + " / " + signed(num(r.negative)));
+        tipLine(tip, "人均净分", num(r.student_count)
+          ? (num(r.net) / num(r.student_count)).toFixed(1) : "—");
+        tipLine(tip, "学生数", num(r.student_count) + " 人");
+        if (r.band) tipLine(tip, "区间", r.band);
+        tip.hidden = false;
+        placeTip(rowEl, evt);
+      }
+
+      function hideTip() { tip.hidden = true; }
+
+      data.forEach(function (d, idx) {
+        var r = d.row;
+        var value = d.value;
         var row = h("div", "dc-bar-row" + (o.onSelect ? " dc-clickable" : ""));
-        row.appendChild(h("div", "dc-bar-name", r.name || r.class_id));
+        row.appendChild(h("span", "dc-rank" + (idx < 3 ? " is-top" + (idx + 1) : ""), idx + 1));
+
+        var name = h("div", "dc-bar-name");
+        name.appendChild(h("b", null, r.name || r.class_id));
+        name.appendChild(h("small", null, num(r.student_count) + "人"));
+        row.appendChild(name);
+
         var track = h("div", "dc-bar-track");
         track.appendChild(h("i", "dc-bar-zero"));
-        var fill = h("b", "dc-bar-fill " + (net >= 0 ? "is-pos" : "is-neg"));
-        var pct = Math.max(2, Math.abs(net) / max * 50);
-        fill.style.width = pct + "%";
-        if (net >= 0) fill.style.left = "50%";
-        else fill.style.left = (50 - pct) + "%";
-        fill.title = (r.name || r.class_id) + " 净分 " + signed(net) +
-          "（加分 " + signed(r.positive) + " / 扣分 " + num(r.negative) + "）";
-        track.appendChild(fill);
+        if (value !== 0) {
+          var fill = h("b", "dc-bar-fill " + (value >= 0 ? "is-pos" : "is-neg"));
+          var pct = Math.max(1.5, Math.abs(value) / maxAbs * 50);
+          fill.style.width = pct + "%";
+          fill.style.left = value >= 0 ? "50%" : (50 - pct) + "%";
+          track.appendChild(fill);
+        }
         row.appendChild(track);
-        row.appendChild(h("div", "dc-bar-num " + (net < 0 ? "is-neg" : "is-pos"), signed(net)));
-        if (r.band) row.appendChild(h("span", "dc-band", r.band));   // 区间标签，不是名次
+        row.appendChild(h("span", "dc-bar-num " + (value >= 0 ? "is-pos" : "is-neg"), def.fmt(value)));
+        if (r.band) row.appendChild(h("span", "dc-band", r.band));
+
+        row.addEventListener("mouseenter", function (evt) { showTip(row, d, evt); });
+        row.addEventListener("mousemove", function (evt) { placeTip(row, evt); });
+        row.addEventListener("mouseleave", hideTip);
+        row.addEventListener("focus", function () { showTip(row, d); });
+        row.addEventListener("blur", hideTip);
+
+        var rankText = "排名第" + (idx + 1) + "，" + def.label + " " + def.fmt(value);
         if (o.onSelect) {
           row.setAttribute("tabindex", "0");
           row.setAttribute("role", "button");
+          row.setAttribute("aria-label", (r.name || r.class_id) + " " + rankText + "，点击筛选该班");
           row.addEventListener("click", function () { o.onSelect(r.class_id, r); });
           row.addEventListener("keydown", function (ev) {
             if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); o.onSelect(r.class_id, r); }
           });
+        } else {
+          row.setAttribute("aria-label", (r.name || r.class_id) + " " + rankText);
         }
         node.appendChild(row);
       });
+
       node.appendChild(h("div", "dc-note",
-        "条形为周期净分（加分−扣分）；区间为管理标签，不作排名。"));
+        "条形以 0 为基线，右绿左红；排名与区间仅用于分析跟进，不作考核依据。"));
     }
     render(root, classes, opts);
     return makeChart(el, root, render, opts);
@@ -401,8 +512,25 @@
     + ".dc-bar-row:last-child{border-bottom:0}"
     + ".dc-clickable{cursor:pointer}.dc-clickable:hover{background:#FDFBF6}"
     + ".dc-clickable:focus-visible{outline:2px solid var(--gold,#C9A84C);outline-offset:2px}"
-    + ".dc-bar-name{flex:0 0 118px;font-weight:600;color:var(--red,#4A0C0C);"
-    + "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"
+    + ".dc-bars{position:relative}"
+    + ".dc-bar-head{display:flex;justify-content:space-between;align-items:center;"
+    + "gap:10px;flex-wrap:wrap;margin-bottom:6px;font-size:12px;color:var(--sub,#6E675C)}"
+    + ".dc-bar-head-label{font-weight:600;color:var(--red,#4A0C0C)}"
+    + ".dc-bar-axis{display:inline-flex;gap:12px;align-items:center;font-size:11px;"
+    + "color:var(--muted,#9A9386)}"
+    + ".dc-bar-axis i{font-style:normal}"
+    + ".dc-bar-axis .is-pos{color:var(--ok,#2E7D5B)}"
+    + ".dc-bar-axis .is-neg{color:var(--danger,#B03A2E)}"
+    + ".dc-rank{display:inline-block;flex:0 0 26px;height:22px;line-height:22px;"
+    + "text-align:center;border-radius:3px;font-size:12px;font-weight:600;"
+    + "color:var(--sub,#6E675C);background:var(--paper,#F4F1EA)}"
+    + ".dc-rank.is-top1{background:var(--gold,#C9A84C);color:#3A2A05}"
+    + ".dc-rank.is-top2{background:#D9D4C8;color:#3E3A32}"
+    + ".dc-rank.is-top3{background:#E3C9AE;color:#4A2E18}"
+    + ".dc-bar-name{flex:0 0 132px;display:flex;align-items:baseline;gap:5px;min-width:0}"
+    + ".dc-bar-name b{font-weight:600;color:var(--red,#4A0C0C);white-space:nowrap;"
+    + "overflow:hidden;text-overflow:ellipsis}"
+    + ".dc-bar-name small{color:var(--muted,#9A9386);font-size:11px;font-weight:400;flex:0 0 auto}"
     + ".dc-bar-track{position:relative;flex:1;height:16px;background:var(--paper,#F4F1EA);"
     + "border-radius:3px;overflow:hidden}"
     + ".dc-bar-zero{position:absolute;left:50%;top:0;bottom:0;width:1px;"
@@ -410,10 +538,27 @@
     + ".dc-bar-fill{position:absolute;top:2px;bottom:2px;border-radius:2px;display:block}"
     + ".dc-bar-fill.is-pos{background:var(--ok,#2E7D5B)}"
     + ".dc-bar-fill.is-neg{background:var(--danger,#B03A2E)}"
-    + ".dc-bar-num{flex:0 0 52px;text-align:right;font-weight:600}"
+    + ".dc-bar-num{flex:0 0 52px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}"
     + ".dc-bar-num.is-neg{color:var(--danger,#B03A2E)}.dc-bar-num.is-pos{color:var(--ok,#2E7D5B)}"
     + ".dc-band{flex:0 0 auto;font-size:11px;padding:1px 8px;border-radius:10px;"
     + "background:var(--gold-soft,#F1E7CB);color:#7A5E14}"
+    + ".dc-tip{position:absolute;z-index:30;min-width:180px;max-width:240px;pointer-events:none;"
+    + "background:rgba(30,28,25,.96);color:#FBF8EF;border-radius:6px;padding:9px 11px;"
+    + "box-shadow:0 8px 22px rgba(0,0,0,.22);font-size:12px;line-height:1.55}"
+    + ".dc-tip-title{font-weight:600;font-size:12.5px;margin-bottom:4px;color:#F1E7CB}"
+    + ".dc-tip-line{display:flex;justify-content:space-between;gap:14px}"
+    + ".dc-tip-label{color:#C9C2B3}"
+    + ".dc-tip-val{font-variant-numeric:tabular-nums}"
+    + ".dc-tip-val.is-pos{color:#8FD3AE}.dc-tip-val.is-neg{color:#F0A79D}"
+    + ".dc-tip-val.is-rank{color:#F1E7CB}"
+    + ".dc-num-pos{color:var(--ok,#2E7D5B)}.dc-num-neg{color:var(--danger,#B03A2E)}"
+    + ".dc-seg{display:inline-flex;border:1px solid var(--line,#E7E1D5);border-radius:4px;"
+    + "overflow:hidden;background:#fff}"
+    + ".dc-seg button{border:0;border-right:1px solid var(--line,#E7E1D5);background:transparent;"
+    + "padding:4px 10px;font-size:12px;cursor:pointer;color:var(--sub,#6E675C)}"
+    + ".dc-seg button:last-child{border-right:0}"
+    + ".dc-seg button:hover{background:var(--gold-soft,#F1E7CB)}"
+    + ".dc-seg button.on{background:var(--red,#4A0C0C);color:#FBF8EF}"
     + ".dc-mix{display:grid;grid-template-columns:1fr 1fr;gap:18px}"
     + ".dc-mix-title{margin:0 0 8px;font-size:13px;font-weight:600}"
     + ".dc-mix-title.is-pos{color:var(--ok,#2E7D5B)}.dc-mix-title.is-neg{color:var(--danger,#B03A2E)}"
@@ -444,7 +589,8 @@
     + "border:1px solid var(--line,#E7E1D5);background:#fff;color:var(--red,#4A0C0C)}"
     + ".dc-focus-btn:hover{background:var(--gold-soft,#F1E7CB)}"
     + "@media(max-width:720px){.dc-mix{grid-template-columns:1fr}"
-    + ".dc-bar-name{flex-basis:86px}.dc-bar-num{flex-basis:44px}}";
+    + ".dc-bar-name{flex-basis:88px}.dc-bar-name small{display:none}"
+    + ".dc-bar-num{flex-basis:44px}.dc-rank{flex-basis:22px}}";
 
   function injectStyle() {
     if (document.getElementById("deyu-charts-style")) return;
@@ -456,6 +602,10 @@
 
   global.DeyuCharts = {
     palette: PALETTE,
+    classMetrics: CLASS_METRICS,
+    sortClasses: function (rows, metric) {
+      return classRows(rows, metric).map(function (d) { return d.row; });
+    },
     kpis: function (el, d, o) { injectStyle(); return kpis(el, d, o); },
     trend: function (el, d, o) { injectStyle(); return trend(el, d, o); },
     classBars: function (el, d, o) { injectStyle(); return classBars(el, d, o); },

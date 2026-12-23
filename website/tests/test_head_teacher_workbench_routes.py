@@ -21,11 +21,26 @@ pytest.importorskip(
 )
 
 from app.main import app  # noqa: E402
+from app.initializer import g  # noqa: E402
 import app.api.v1.head_teacher_workbench as workbench_routes  # noqa: E402
 from tasks.interfaces import worker  # noqa: E402
 
 
 CLIENT = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def isolate_auth_config(monkeypatch):
+    """测试态关闭本地登录强校验，避免沿用服务器 campus.env 的账号配置。
+
+    生产/预发环境配置了 LOCAL_LOGIN_USERS 后不再信任 X-Auth-User，
+    这里显式清空以保证用例只校验路由与代理行为本身。
+    """
+    monkeypatch.setattr(g.config, "AUTH_COOKIE_SECRET", "")
+    monkeypatch.setattr(g.config, "LOCAL_LOGIN_USERS", "")
+    CLIENT.cookies.clear()
+    yield
+    CLIENT.cookies.clear()
 REGISTERED_ROUTE_LIST = [
     (method, route.path)
     for route in app.routes

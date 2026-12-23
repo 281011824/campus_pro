@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>教务处工作台 · 京山市中等职业技术学校</title>
+<link rel="stylesheet" href="/static/academic/app.css?v=20261213p4">
+</head>
+<body>
+<div class="app">
+
+  <aside class="side">
+    <div class="brand">
+      <span class="seal">教</span>
+      <div class="brand-text">
+        <b>教务处工作台</b>
+        <small>京山市中等职业技术学校</small>
+      </div>
+    </div>
+    <nav class="nav" id="nav">
+      <button type="button" class="on" data-view="home">概览</button>
+      <div class="nav-sep"></div>
+      <button type="button" data-view="timetable">课程表</button>
+      <button type="button" data-view="assignments">任课安排</button>
+      <div class="nav-sep"></div>
+      <button type="button" data-view="exams">考试与成绩</button>
+      <button type="button" data-view="analysis">成绩分析</button>
+    </nav>
+    <div class="side-foot">
+      <div class="who">
+        <span class="avatar" id="avatar">教</span>
+        <div><b id="userName">教务处</b><small id="userRole">教务管理</small></div>
+      </div>
+      <button type="button" class="logout" id="logout">退出登录</button>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="pageTitle">教务处概览</h1>
+        <p id="pageSub">全校教学运行与考试录入总览</p>
+      </div>
+      <div class="top-right">
+        <span class="today" id="today"></span>
+      </div>
+    </header>
+
+    <main class="content">
+
+      <!-- ============ 概览 ============ -->
+      <section class="view on" id="view-home">
+        <div class="kpis">
+          <div class="kpi" style="--i:0">
+            <div class="k">班级数</div>
+            <div class="v" id="kpiClasses">—</div>
+            <div class="s">全校在用班级</div>
+          </div>
+          <div class="kpi" style="--i:1">
+            <div class="k">任课绑定</div>
+            <div class="v" id="kpiAssignments">—</div>
+            <div class="s">生效中的教师 · 班级 · 科目</div>
+          </div>
+          <div class="kpi" style="--i:2">
+            <div class="k">本学期考试</div>
+            <div class="v" id="kpiExams">—</div>
+            <div class="s">当前学期考试计划场次</div>
+          </div>
+          <div class="kpi" style="--i:3">
+            <div class="k">最近考试录入进度</div>
+            <div class="v" id="kpiProgress">—</div>
+            <div class="s" id="kpiProgressNote">尚无考试计划</div>
+          </div>
+        </div>
+
+        <div class="card" style="--i:4">
+          <div class="card-head">
+            <h2>本学期考试</h2>
+            <span class="badge" id="homeExamCount">0 场</span>
+          </div>
+          <div class="card-body flush">
+            <div class="tbl-scroll">
+              <table>
+                <thead><tr><th>考试名称</th><th>日期</th><th>学期</th><th>科目数</th><th>班级数</th><th>状态</th></tr></thead>
+                <tbody id="homeExamBody"></tbody>
+              </table>
+            </div>
+            <div class="loading" id="homeExamEmpty">本学期暂无考试计划</div>
+          </div>
+        </div>
+
+        <div class="card" style="--i:5">
+          <div class="card-head"><h2>快速开始</h2><span class="badge">常用操作</span></div>
+          <div class="card-body">
+            <div class="quick-grid">
+              <button type="button" class="quick" id="quickTimetable">
+                <b>编排课程表</b><span>按班级维护周一至周五节次</span>
+              </button>
+              <button type="button" class="quick" id="quickNewExam">
+                <b>新建考试</b><span>设定考试科目与满分</span>
+              </button>
+              <button type="button" class="quick" id="quickAnalysis">
+                <b>成绩分析</b><span>分数分布与各科对比</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 课程表 ============ -->
+      <section class="view" id="view-timetable">
+        <div class="toolbar">
+          <label class="fl">班级<select id="ttClass"></select></label>
+          <label class="fl">学期<select id="ttTerm"></select></label>
+          <button type="button" class="btn ghost" id="ttPeriods">上课时间表</button>
+          <button type="button" class="btn ghost" id="ttCourseCfg">课程配置</button>
+          <button type="button" class="btn primary tt-save" id="ttSave">保存课程表</button>
+          <button type="button" class="btn danger" id="ttClear">清空</button>
+          <div class="btn-group">
+            <button type="button" class="btn ghost" id="ttExportXlsx">导出 Excel</button>
+            <button type="button" class="btn ghost" id="ttExportPdf">导出 PDF</button>
+          </div>
+          <button type="button" class="btn ghost" id="ttPrint">打印</button>
+          <span class="spacer"></span>
+          <button type="button" class="btn icon-btn ghost" id="ttMajorCfg" title="专业课程设置">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+          <span class="hint tt-hint" id="ttHint">点击格位开始排课 · 选科目后自动回填教师教室</span>
+        </div>
+
+        <div class="card" style="--i:0">
+          <div class="card-head">
+            <h2>周视图课程表</h2>
+            <span class="badge" id="ttBadge">—</span>
+          </div>
+          <div class="card-body flush">
+            <div class="tt-layout">
+              <div class="tt-main">
+                <div class="tt-wrap">
+                  <div class="tt-grid" id="ttGrid"></div>
+                </div>
+                <div class="loading" id="ttEmpty" hidden>暂无节次配置</div>
+              </div>
+              <aside class="tt-pool" id="ttPool" data-pool-drop>
+                <div class="tt-pool-head">
+                  <b>课程资源</b>
+                  <span id="ttPoolCount">0 门</span>
+                </div>
+                <div class="tt-pool-list" id="ttPoolList">
+                  <p class="tt-pool-empty" id="ttPoolEmpty">请先点工具栏的「课程配置」<br>为当前班级配置科目</p>
+                </div>
+                <div class="tt-pool-tip">
+                  <span>← 拖左侧卡片到课程表单元格排课</span>
+                  <span>← 拖已排课程回此处取消分配</span>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 任课安排 ============ -->
+      <section class="view" id="view-assignments">
+        <div class="toolbar">
+          <label class="fl">班级<select id="asgClass"></select></label>
+          <label class="fl">教师
+            <input type="search" id="asgSearch" placeholder="按教师 / 班级 / 科目筛选">
+          </label>
+          <span class="spacer"></span>
+          <span class="hint">任课绑定同时作为任课教师端录入成绩的权限依据。</span>
+        </div>
+
+        <div class="card" style="--i:0">
+          <div class="card-head"><h2>新增任课</h2><span class="badge">教师 · 班级 · 科目</span></div>
+          <div class="card-body">
+            <div class="form-grid">
+              <div class="form-field">
+                <label>教师</label>
+                <select id="asgTeacher"></select>
+              </div>
+              <div class="form-field">
+                <label>班级</label>
+                <select id="asgNewClass"></select>
+              </div>
+              <div class="form-field">
+                <label>科目<span class="req">*</span></label>
+                <input type="text" id="asgSubject" list="subjectList" maxlength="20" placeholder="可从候选中选择，也可直接输入">
+              </div>
+              <div class="form-field">
+                <label>&nbsp;</label>
+                <button type="button" class="btn primary" id="asgAdd">添加</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="--i:1">
+          <div class="card-head"><h2>任课绑定</h2><span class="badge" id="asgBadge">0 条</span></div>
+          <div class="card-body flush">
+            <div class="tbl-scroll">
+              <table>
+                <thead><tr><th>教师</th><th>班级</th><th>科目</th><th>来源</th><th>操作</th></tr></thead>
+                <tbody id="asgBody"></tbody>
+              </table>
+            </div>
+            <div class="loading" id="asgEmpty">暂无任课绑定，请先在上方添加</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 考试与成绩 ============ -->
+      <section class="view" id="view-exams">
+        <div class="exams-layout">
+
+          <div class="exam-side">
+            <div class="card" style="--i:0">
+              <div class="card-head"><h2>考试列表</h2><span class="badge" id="examCount">0 场</span></div>
+              <div class="card-body">
+                <div class="toolbar" style="margin-bottom:10px">
+                  <label class="fl">学期<select id="examTerm"></select></label>
+                  <span class="spacer"></span>
+                  <button type="button" class="btn primary" id="examNew">＋ 新建考试</button>
+                </div>
+                <div class="exam-list" id="examList"></div>
+                <div class="loading" id="examListEmpty">暂无考试计划</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="exam-main">
+            <div class="empty-state" id="examDetailEmpty">
+              <b>尚未选择考试</b>
+              <p>从左侧选择一场考试，或新建考试。选中后可查看各班各科录入进度、代录成绩并流转考试状态。</p>
+            </div>
+
+            <div id="examDetail" hidden>
+              <div class="card" style="--i:0">
+                <div class="card-head">
+                  <h2 id="detName">考试</h2>
+                  <div class="toolbar" style="margin:0">
+                    <span class="badge" id="detBadge">草稿</span>
+                    <button type="button" class="btn sm" id="detEdit">编辑</button>
+                    <button type="button" class="btn sm" id="detOngoing">设为进行中</button>
+                    <button type="button" class="btn sm" id="detPublished">设为已发布</button>
+                    <button type="button" class="btn sm ghost" id="detArchive">归档</button>
+                  </div>
+                </div>
+                <div class="card-body">
+                  <p class="det-meta" id="detMeta">—</p>
+                  <div class="prog-line">
+                    <span id="detProgressText">录入进度 —</span>
+                    <span class="prog-track"><i id="detProgressBar" style="width:0"></i></span>
+                  </div>
+                  <div class="prog-chips" id="detBySubject"></div>
+                </div>
+              </div>
+
+              <div class="card" style="--i:1">
+                <div class="card-head"><h2>成绩录入</h2><span class="hint">0 至满分为有效分，支持 0.5 步进</span></div>
+                <div class="card-body">
+                  <div class="toolbar">
+                    <label class="fl">班级<select id="scoreClass"></select></label>
+                    <label class="fl">科目<select id="scoreSubject"></select></label>
+                    <span class="spacer"></span>
+                    <button type="button" class="btn" id="scoreClear">清空输入</button>
+                    <button type="button" class="btn primary" id="scoreSave">保存成绩</button>
+                  </div>
+                  <div class="tbl-scroll">
+                    <table>
+                      <thead><tr>
+                        <th style="width:64px">序号</th><th>学号</th><th>姓名</th>
+                        <th style="width:180px">分数<span class="th-badge badge" id="scoreFull">满分 —</span></th>
+                      </tr></thead>
+                      <tbody id="scoreBody"></tbody>
+                    </table>
+                  </div>
+                  <div class="loading" id="scoreEmpty">该班该科目暂无成绩记录</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ============ 成绩分析 ============ -->
+      <section class="view" id="view-analysis">
+        <div class="toolbar">
+          <label class="fl">考试<select id="anPlan"></select></label>
+          <label class="fl">班级<select id="anClass"></select></label>
+          <label class="fl">科目<select id="anSubject"></select></label>
+          <span class="spacer"></span>
+          <button type="button" class="btn" id="anRefresh">刷新</button>
+          <button type="button" class="btn primary" id="anExport">导出 Excel</button>
+        </div>
+
+        <div class="kpis six" id="anKpis"></div>
+
+        <div class="card" style="--i:1">
+          <div class="card-head"><h2>各科对比</h2><span class="badge" id="anSubjectBadge">—</span></div>
+          <div class="card-body">
+            <div id="anSubjectBars"></div>
+          </div>
+          <div class="card-body flush">
+            <div class="tbl-scroll">
+              <table>
+                <thead><tr>
+                  <th>科目</th><th>满分</th><th>参考人数</th><th>平均分</th>
+                  <th>最高分</th><th>最低分</th><th>标准差</th><th>及格率</th>
+                </tr></thead>
+                <tbody id="anSubjectBody"></tbody>
+              </table>
+            </div>
+            <div class="loading" id="anSubjectEmpty" hidden>暂无科目成绩</div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card" style="--i:2">
+            <div class="card-head"><h2>分数分布</h2><span class="badge" id="anHistBadge">—</span></div>
+            <div class="card-body"><div class="chart" id="anHist"></div></div>
+          </div>
+          <div class="card" style="--i:3">
+            <div class="card-head"><h2>单科 × 总分散点</h2><span class="badge" id="anScatterBadge">—</span></div>
+            <div class="card-body"><div class="chart" id="anScatter"></div></div>
+          </div>
+        </div>
+
+        <div class="card" style="--i:4">
+          <div class="card-head"><h2>总分统计</h2><span class="badge">仅统计全科有分学生</span></div>
+          <div class="card-body">
+            <div class="total-summary" id="anTotal"></div>
+            <p class="hint">仅统计全部科目均有分数的学生；标准差为总体标准差（分母 N）；及格线按满分 60% 计。</p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- 科目候选 -->
+<datalist id="subjectList"></datalist>
+
+<!-- 考试新建 / 编辑 -->
+<div class="modal" id="examModal" hidden>
+  <div class="modal-box wide">
+    <div class="modal-head">
+      <h3 id="examTitle">新建考试</h3>
+      <button type="button" class="modal-x" id="examClose" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field">
+          <label>考试名称<span class="req">*</span></label>
+          <input type="text" id="examName" maxlength="40" placeholder="如 2026学年第一学期期中考试">
+        </div>
+        <div class="form-field">
+          <label>学期</label>
+          <input type="text" id="examTermInput" placeholder="如 2026-2027-1">
+        </div>
+        <div class="form-field">
+          <label>适用年级</label>
+          <select id="examGrade"></select>
+        </div>
+        <div class="form-field">
+          <label>考试日期</label>
+          <input type="date" id="examDate">
+        </div>
+        <div class="form-field full">
+          <label>备注</label>
+          <textarea id="examNote" rows="2" placeholder="可留空"></textarea>
+        </div>
+      </div>
+
+      <div class="subject-editor">
+        <div class="subject-editor-head">
+          <b>考试科目</b>
+          <span class="hint">满分 1 ~ 1000，至少一行</span>
+          <button type="button" class="btn sm" id="examAddSubject">＋ 添加科目</button>
+        </div>
+        <div class="subject-rows" id="examSubjectRows"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="examCancel">取消</button>
+      <button type="button" class="btn primary" id="examSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 上课时间表 -->
+<div class="modal" id="periodModal" hidden>
+  <div class="modal-box wide">
+    <div class="modal-head">
+      <h3 id="periodTitle">上课时间表</h3>
+      <button type="button" class="modal-x" id="periodClose" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="hint period-sub" id="periodSub">先设定每节的起止时间，课程表按此排课。类型为非正课的节次（如午休）不参与排课。</p>
+      <div class="tbl-scroll">
+        <table class="period-table">
+          <thead><tr>
+            <th style="width:44px">#</th>
+            <th>节次名</th>
+            <th style="width:112px">开始</th>
+            <th style="width:112px">结束</th>
+            <th style="width:112px">类型</th>
+            <th style="width:58px">排课</th>
+            <th style="width:126px">操作</th>
+          </tr></thead>
+          <tbody id="periodRows"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn ghost" id="periodAdd">＋ 添加一节</button>
+      <button type="button" class="btn ghost" id="periodReset">恢复默认</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost" id="periodCancel">取消</button>
+      <button type="button" class="btn primary" id="periodSave">保存时间表</button>
+    </div>
+  </div>
+</div>
+
+<!-- 课程配置（班级科目 → 教师 → 教室） -->
+<div class="modal" id="courseCfgModal" hidden>
+  <div class="modal-box wide">
+    <div class="modal-head">
+      <h3 id="courseCfgTitle">班级课程配置</h3>
+      <button type="button" class="modal-x" id="courseCfgClose" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="hint period-sub">为当前班级配置各门科目对应的任课教师和授课教室。排课选择科目后会自动回填以下信息。</p>
+      <div class="tbl-scroll">
+        <table class="period-table">
+          <thead><tr>
+            <th style="width:44px">#</th>
+            <th style="width:30%">科目<span class="req">*</span></th>
+            <th style="width:30%">任课教师</th>
+            <th style="width:24%">授课教室</th>
+            <th style="width:60px">操作</th>
+          </tr></thead>
+          <tbody id="courseCfgRows"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn ghost" id="courseCfgAdd">＋ 添加科目</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="courseCfgCancel">取消</button>
+      <button type="button" class="btn primary" id="courseCfgSave">保存配置</button>
+    </div>
+  </div>
+</div>
+
+<!-- 专业课程配置（两级：分类 → 科目） -->
+<div class="modal" id="majorCfgModal" hidden>
+  <div class="modal-box wide">
+    <div class="modal-head">
+      <h3>专业课程设置</h3>
+      <button type="button" class="modal-x" id="majorCfgClose" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body major-modal">
+      <p class="hint period-sub">为每个专业分类维护可选科目清单。下方"班级课程配置"弹窗会自动加载这里的科目作为候选项。</p>
+      <div class="major-layout">
+        <div class="major-cats-wrap">
+          <div class="major-cats-add">
+            <input type="text" id="majorNewCat" maxlength="30" placeholder="+ 新增专业，如 无人机技术">
+            <button type="button" class="btn primary sm" id="majorAddCat">添加</button>
+          </div>
+          <div class="major-cats" id="majorCats"></div>
+        </div>
+        <div class="major-subs">
+          <div class="major-subs-head">
+            <span id="majorCatLabel">选择左侧分类</span>
+            <div class="major-add-row">
+              <input type="text" id="majorNewSubject" maxlength="30" placeholder="新增科目，如 语文">
+              <button type="button" class="btn primary sm" id="majorAddSubject">添加</button>
+            </div>
+          </div>
+          <div class="major-subs-list" id="majorSubsList">
+            <p class="hint">请先在左侧选择一个专业分类</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="majorCfgCancel">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 确认弹窗 -->
+<div class="modal" id="confirmModal" hidden>
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="confirmTitle">确认操作</h3>
+      <button type="button" class="modal-x" id="confirmClose" aria-label="关闭">×</button>
+    </div>
+    <div class="modal-body"><p class="confirm-box" id="confirmText"></p></div>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="confirmCancel">取消</button>
+      <button type="button" class="btn danger" id="confirmOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 登录过期降级 -->
+<div class="expired" id="expired" hidden>
+  <div class="expired-box">
+    <b>登录已过期</b>
+    <p>当前会话已失效，页面已停止取数。请重新登录后继续操作。</p>
+    <a class="btn primary" id="expiredRelogin" href="/api/v1/login?next=/api/academic">重新登录</a>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="/static/academic/charts.js?v=20261212k2"></script>
+<script src="/static/academic/app.js?v=20261212k2"></script>
+</body>
+</html>

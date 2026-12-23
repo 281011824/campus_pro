@@ -147,6 +147,44 @@ def term_of(day=None):
     return "%d%s" % (y, "秋" if m >= 8 else "春")
 
 
+def term_start(term):
+    """学期起始日：秋季 8 月 1 日，春季 2 月 1 日。"""
+    try:
+        y = int(str(term)[:4])
+        autumn = str(term).endswith("秋")
+    except Exception:
+        today = _today()
+        y, autumn = today.year, today.month >= 8
+    return "%04d-%02d-01" % (y, 8 if autumn else 2)
+
+
+def term_range(term):
+    """学期起止日：秋 8/1–次年 1/31，春 2/1–7/31。"""
+    start = date.fromisoformat(term_start(term))
+    if str(term).endswith("秋"):
+        end = date(start.year + 1, 1, 31)
+    else:
+        end = date(start.year, 7, 31)
+    return start.isoformat(), end.isoformat()
+
+
+_BEHAVIOR_KEYS = ("迟到", "早退", "旷课", "抽烟", "玩手机", "打架", "纹身", "仪容")
+
+
+def _behavior_label(category):
+    """把「下午上课迟到」「巡查登记：抽烟」等归一为可读标签。"""
+    c = str(category or "").strip()
+    if not c:
+        return ""
+    for key in _BEHAVIOR_KEYS:
+        if key in c:
+            return key
+    for prefix in ("巡查登记：", "巡查登记:", "德育登记："):
+        if c.startswith(prefix):
+            c = c[len(prefix):]
+    return c[:6]
+
+
 def init(seed_class="2607"):
     c = db.connect()
     try:
@@ -343,12 +381,17 @@ def student360(class_id, student_id, term=None):
         "status_text": STATUS_TEXT.get(x["status"], x["status"]),
     } for x in cur]
     start = date.today() - timedelta(days=6)
+    bstart, bend = term_range(term)
     try:
         att = db.q("SELECT status,COUNT(*) AS n FROM dom_attendance WHERE class_id=? AND student_id=? "
                    "AND date>=? GROUP BY status", (str(class_id), str(student_id), start.isoformat()))
-        moral = db.q("SELECT event_date,polarity,category,points,status FROM dom_behavior "
-                     "WHERE class_id=? AND student_id=? ORDER BY event_date DESC, ts DESC LIMIT 8",
-                     (str(class_id), str(student_id)))
+        moral = db.q(
+            "SELECT COALESCE(NULLIF(event_date,''), substr(ts,1,10)) AS event_date,"
+            "polarity,category,points,status,fact,source,recorded_by "
+            "FROM dom_behavior WHERE class_id=? AND student_id=? AND status='confirmed' "
+            "AND COALESCE(NULLIF(event_date,''), substr(ts,1,10)) BETWEEN ? AND ? "
+            "ORDER BY COALESCE(NULLIF(event_date,''), substr(ts,1,10)) DESC, ts DESC LIMIT 12",
+            (str(class_id), str(student_id), bstart, bend))
     except Exception:
         att, moral = [], []
     certs = [x for x in all_certs if term_of(x["issued_on"]) == term]
@@ -382,6 +425,19 @@ def class_overview(class_id):
     terms = sorted({r["term"] for r in rows if r["term"]}, reverse=True) or [term_of()]
     term = terms[0]
     rows = [r for r in rows if r["term"] == term]
+    # 本学期已确认的负面德育事件 → 学生异常行为标签（迟到 / 抽烟等）
+    behavior_map = {}
+    for r in db.q(
+            "SELECT student_id, category, COUNT(*) AS c FROM dom_behavior "
+            "WHERE class_id=? AND status='confirmed' AND polarity='negative' "
+            "AND COALESCE(NULLIF(event_date,''), substr(ts,1,10)) >= ? "
+            "AND COALESCE(category,'')<>'' GROUP BY student_id, category",
+            (str(class_id), term_start(term))):
+        label = _behavior_label(r["category"])
+        if not label:
+            continue
+        bucket = behavior_map.setdefault(r["student_id"], {})
+        bucket[label] = bucket.get(label, 0) + int(r["c"] or 0)
     by_stu = {}
     for r in rows:
         by_stu.setdefault(r["student_id"], []).append(r)
@@ -409,11 +465,19 @@ def class_overview(class_id):
         if attention_flag:
             attention += 1
         last = max(arr, key=lambda x: (x["occurred_on"] or "", x["created_at"] or ""), default=None)
+        beh = sorted(
+            [{"label": k, "count": v}
+             for k, v in behavior_map.get(s["student_id"], {}).items()],
+            key=lambda x: (-x["count"], x["label"]))
         items.append({
-            "student_id": s["student_id"], "name": s["name"], "gender": s["gender"],
+            "student_id": s["student_id"],
+            "student_no": (s["student_no"] or "") if "student_no" in s.keys() else "",
+            "name": s["name"], "gender": s["gender"],
             "status": s["status"],
             "count": confirmed, "pending": pend, "missing": missing,
             "levels": levels, "attention": attention_flag,
+            "behaviors": beh,
+            "behavior_count": sum(x["count"] for x in beh),
             "flag": "待确认" if pend else ("证据待补" if missing else
                                            ("记录较少" if confirmed < 3 else "")),
             "last": {"title": last["title"], "date": last["occurred_on"],

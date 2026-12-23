@@ -1,0 +1,213 @@
+/* 任课教师工作台 · 政务风 Tab 架构 v20261213 */
+:root{
+  --red:#4A0C0C; --red-dark:#2D0606; --red-soft:#6B1414;
+  --gold:#C9A84C; --gold-soft:#F1E7CB;
+  --paper:#F4F1EA; --card:#FFFFFF;
+  --ink:#1E1C19; --sub:#6E675C; --muted:#9A9386;
+  --line:#E7E1D5; --line-soft:#F0EBE1;
+  --ok:#2E7D5B; --ok-bg:#EAF5EF;
+  --warn:#A97B12; --warn-bg:#FBF3DF;
+  --danger:#B03A2E; --danger-bg:#FBEAE8;
+  --side:236px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;max-width:100%;overflow-x:hidden}
+body{background:var(--paper);color:var(--ink);
+  font:14px/1.65 "PingFang SC","Microsoft YaHei","Helvetica Neue",sans-serif}
+button,input,select,textarea{font-family:inherit}
+.app{display:flex;min-height:100vh}
+
+/* ---------- 侧栏 ---------- */
+.side{width:var(--side);flex:0 0 var(--side);background:linear-gradient(168deg,#2D0606 0%,#4A0C0C 62%,#5A1010 100%);
+  color:#F7F2E8;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;z-index:30}
+.brand{display:flex;align-items:center;gap:11px;padding:22px 18px 18px;border-bottom:1px solid rgba(201,168,76,.22)}
+.seal{width:38px;height:38px;flex:0 0 38px;border-radius:6px;background:linear-gradient(145deg,#C9A84C,#A9862F);
+  color:#3A0A0A;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;
+  font-family:"STKaiti","KaiTi",serif;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.brand-text{min-width:0}
+.brand-text b{display:block;font-size:16px;letter-spacing:.08em;font-weight:600}
+.brand-text small{display:block;font-size:10px;letter-spacing:.04em;color:rgba(247,242,232,.62);
+  margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav{flex:1;padding:12px 10px;display:flex;flex-direction:column;gap:2px;overflow-y:auto}
+.nav button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;border-radius:4px;
+  background:transparent;color:rgba(247,242,232,.78);font-size:13.5px;cursor:pointer;text-align:left;
+  transition:background .15s,color .15s;position:relative}
+.nav button:hover{background:rgba(255,255,255,.07);color:#fff}
+.nav button.on{background:rgba(201,168,76,.16);color:#F3E2AE;font-weight:600}
+.nav button.on::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--gold)}
+.side-foot{border-top:1px solid rgba(201,168,76,.22);padding:14px 16px 16px}
+.who{display:flex;align-items:center;gap:10px}
+.avatar{width:34px;height:34px;border-radius:50%;background:rgba(201,168,76,.2);color:#F3E2AE;
+  display:flex;align-items:center;justify-content:center;font-size:13px;flex:0 0 34px}
+.who b{display:block;font-size:13px;font-weight:600}
+.who small{display:block;font-size:11px;color:rgba(247,242,232,.6);margin-top:1px;
+  max-width:148px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side-links{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.side-link{display:inline-block;font-size:11.5px;color:rgba(201,168,76,.85);
+  text-decoration:none;border:1px solid rgba(201,168,76,.35);border-radius:3px;padding:3px 8px}
+.side-link:hover{background:rgba(201,168,76,.14);color:#F3E2AE}
+.logout{margin-top:11px;width:100%;padding:6px;border:1px solid rgba(231,213,139,.35);border-radius:3px;
+  background:transparent;color:#E7D58B;font-size:12px;cursor:pointer}
+.logout:hover{background:rgba(231,213,139,.12)}
+
+/* ---------- 主区 ---------- */
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{background:#fff;border-bottom:1px solid var(--line);padding:14px 20px;
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.topbar h1{margin:0;font-size:19px;font-weight:600;letter-spacing:.04em;color:var(--red)}
+.topbar p{margin:2px 0 0;font-size:12px;color:var(--muted)}
+.top-right{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--sub)}
+
+/* ---------- 任教绑定（独立于 Tab 的头部区）---------- */
+.assign-bar{background:linear-gradient(90deg,#FBF7EC 0%,#FDFBF4 100%);border-bottom:1px solid var(--line);
+  padding:14px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.assign-bar label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--sub);flex:1 1 180px}
+.assign-bar select{border:1px solid var(--line);border-radius:3px;padding:6px 10px;font-size:12.5px;
+  background:#fff;color:var(--ink);outline:none}
+.assign-bar select:focus{border-color:var(--gold)}
+.assign-bar .badge{font-size:11px;padding:2px 9px;border-radius:9px;background:#F2EDE2;color:var(--sub)}
+.assign-bar .badge.ok{background:var(--ok-bg);color:var(--ok)}
+.assign-bar .badge.warn{background:var(--warn-bg);color:var(--warn)}
+
+/* ---------- Tab 组件 ---------- */
+.content{padding:0 20px 32px;max-width:none;width:100%;margin:0}
+.tabs{background:transparent;border:none}
+.tabs-nav{display:flex;gap:0;background:#fff;border-bottom:2px solid var(--line);
+  position:sticky;top:0;z-index:20}
+.tabs-nav button{flex:0 0 auto;padding:13px 22px;border:0;background:transparent;cursor:pointer;
+  font-size:13.5px;color:var(--sub);font-weight:500;border-bottom:2px solid transparent;
+  margin-bottom:-2px;transition:color .15s,border-color .15s;letter-spacing:.02em}
+.tabs-nav button:hover{color:var(--red)}
+.tabs-nav button.on{color:var(--red);border-bottom-color:var(--gold);font-weight:600}
+.tabs-body{margin-top:14px}
+.tab-pane{display:none}
+.tab-pane.on{display:block}
+
+/* ---------- 卡片 ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;margin-bottom:14px;
+  box-shadow:0 1px 3px rgba(74,12,12,.04)}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:11px 18px;border-bottom:1px solid var(--line-soft);background:#FDFBF6;border-radius:6px 6px 0 0}
+.card-head h2{margin:0;font-size:14.5px;font-weight:600;color:var(--red);letter-spacing:.03em;
+  border-left:3px solid var(--gold);padding-left:9px;line-height:1.2}
+.card-body{padding:14px 18px}
+.card-body.flush{padding:0}
+.card-body.compact{padding:10px 14px}
+.hint,.tiny{font-size:11.5px;color:var(--muted)}
+.badge{font-size:11.5px;padding:2px 9px;border-radius:9px;background:#F2EDE2;color:var(--sub);white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)}
+.badge.warn{background:var(--warn-bg);color:var(--warn)}
+.badge.danger{background:var(--danger-bg);color:var(--danger)}
+
+/* ---------- 课程表 · 严格对齐教务处周视规范 ---------- */
+.tt-wrap{overflow:auto;max-height:min(74vh,780px);-webkit-overflow-scrolling:touch;
+  border:1px solid var(--line);border-radius:6px;background:#fff}
+.tt-grid{display:grid;background:#fff}
+.tt-corner{position:sticky;top:0;left:0;z-index:6;background:linear-gradient(180deg,#F5EEDC,#EFE4C9);
+  border-bottom:1px solid #C4B48A;border-right:1px solid #C4B48A;
+  display:flex;align-items:center;justify-content:center;padding:7px 4px;
+  font-size:11px;font-weight:700;color:#6B4A10;letter-spacing:.12em}
+.tt-head{position:sticky;top:0;z-index:4;background:linear-gradient(180deg,#F5EEDC,#EFE4C9);
+  border-bottom:1px solid #C4B48A;border-right:1px solid #D9CFAE;padding:7px 4px;text-align:center;
+  font-size:12px;font-weight:700;color:#6B4A10;letter-spacing:.1em}
+.tt-head:last-child{border-right:0}
+.tt-side{position:sticky;left:0;z-index:3;background:#FBF8F1;
+  border-bottom:1px solid var(--line-soft);border-right:1px solid var(--line);
+  padding:5px 4px;display:flex;flex-direction:column;justify-content:center;
+  align-items:center;gap:0}
+.tt-side b{font-size:11.5px;font-weight:700;color:#8B0000;letter-spacing:.02em}
+.tt-side small{font-size:9.5px;color:var(--muted);font-variant-numeric:tabular-nums;
+  letter-spacing:0;white-space:nowrap;line-height:1.25}
+.tt-side .badge.kind{margin-top:2px;font-size:10px;line-height:1.5;padding:0 6px;border-radius:8px;
+  background:#FAF7EF;color:var(--muted);border:1px solid var(--line-soft)}
+.tt-cell{position:relative;min-height:54px;padding:4px 6px;background:#fff;
+  border-bottom:1px solid #EEE4CA;border-right:1px solid #EEE4CA;
+  display:flex;flex-direction:column;justify-content:center;gap:1px;
+  text-align:left;cursor:default;outline:none;transition:background .12s}
+.tt-cell:hover{background:#FFFBEF}
+.tt-cell.is-empty{align-items:center;justify-content:center}
+.tt-cell.is-empty::before{content:"—";font-size:14px;color:#E0D4B0;font-weight:400;line-height:1}
+.tt-cell.is-merge{background:#FAF6E8}
+.tt-sub{font-size:12.5px;font-weight:700;color:#8B0000;line-height:1.25;max-width:100%;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tt-class{font-size:11px;color:var(--sub);max-width:100%;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+.tt-room{font-size:10px;color:var(--muted);max-width:100%;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+
+/* ---------- 表单 ---------- */
+.row{display:flex;gap:12px;flex-wrap:wrap}
+label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--sub);flex:1 1 200px}
+select,input[type=date],input[type=text],input:not([type]),input[type=search]{border:1px solid var(--line);
+  border-radius:3px;padding:6px 10px;font-size:12.5px;background:#fff;color:var(--ink);outline:none}
+select:focus,input[type=date]:focus,input:focus,textarea:focus{border-color:var(--gold)}
+textarea{border:1px solid var(--line);border-radius:3px;padding:6px 10px;font-size:12.5px;min-height:60px;resize:vertical}
+
+/* ---------- 按钮 ---------- */
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);font-size:12.5px;padding:6px 14px;
+  border-radius:3px;cursor:pointer;white-space:nowrap;transition:all .15s}
+.btn:hover{border-color:var(--gold);color:var(--red)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--red);border-color:var(--red);color:#FBF8EF}
+.btn.primary:hover{background:var(--red-soft);color:#fff}
+.btn.ghost{background:#FBF8F1}
+.btn.sm{padding:3px 10px;font-size:12px}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* ---------- 表格 ---------- */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#F7F2E7;color:#6B4A10;text-align:left;font-weight:600;padding:10px 16px;
+  border-bottom:1px solid var(--line);white-space:nowrap;font-size:12.5px}
+td{padding:9px 16px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:nth-child(odd) td{background:#FFFFFF}
+tbody tr:nth-child(even) td{background:#FBF7F0}
+tbody tr:hover td{background:#FDFBF6}
+td input[type=number]{width:110px;min-height:30px;padding:4px 8px;border:1px solid var(--line);
+  border-radius:3px;font-size:13px}
+
+/* ---------- 网格布局 ---------- */
+.grid-2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+
+/* ---------- 空态 / 提示 ---------- */
+.empty{color:var(--muted);padding:26px 20px;text-align:center;font-size:13px;background:#FCFAF5}
+.loading{color:var(--muted);padding:14px 20px;font-size:13px}
+.foot-note{text-align:center;margin:18px 0 0;color:var(--muted);font-size:11.5px}
+
+/* ---------- toast ---------- */
+.toast{position:fixed;left:50%;bottom:32px;transform:translateX(-50%);background:rgba(45,6,6,.95);
+  color:#FBF8EF;padding:10px 20px;border-radius:4px;font-size:13px;display:none;z-index:99;max-width:86vw;
+  box-shadow:0 6px 20px rgba(0,0,0,.22)}
+
+/* ---------- 动画 ---------- */
+@keyframes tabIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.tab-pane.on{animation:tabIn .22s ease-out}
+
+/* ---------- 响应式 ---------- */
+@media (max-width:1080px){
+  .grid-2{grid-template-columns:1fr}
+  .grid-3{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:900px){
+  :root{--side:100%}
+  .app{display:block}
+  .side{width:100%;height:auto;position:static;padding-bottom:4px}
+  .brand{padding:14px 16px 12px}
+  .nav{flex-direction:row;padding:6px 10px 10px;gap:4px;overflow-x:auto}
+  .nav button{padding:9px 12px;white-space:nowrap;border-radius:4px}
+  .nav button.on::before{display:none}
+  .nav button.on{background:rgba(201,168,76,.2)}
+  .side-foot{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;
+    border-top:1px solid rgba(201,168,76,.18)}
+  .logout{margin-top:0;width:auto;padding:5px 14px}
+  .topbar{padding:13px 16px}
+  .assign-bar{padding:12px 16px;gap:10px}
+  .assign-bar label{flex:1 1 140px}
+  .content{padding:14px 14px 32px}
+  .tabs-nav{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .tabs-nav button{padding:11px 14px;font-size:13px;white-space:nowrap;flex:0 0 auto}
+  .grid-3{grid-template-columns:1fr}
+  th,td{padding:8px 10px;font-size:12.5px}
+  .card-body{overflow-x:auto;-webkit-overflow-scrolling:touch}
+}

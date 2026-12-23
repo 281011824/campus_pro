@@ -1,6 +1,7 @@
-/* 家长端：绑定/登录 + 四页（首页 / 时间轴 / 画像 / 待办）
-   - 家长会话独立，401 不回学生登录页，直接渲染登录/绑定表单
-   - 只呈现正向成长与协同事项，不提供实时定位/聊天监看 */
+/* 家长端：6 位授权码登录 + 五页（首页 / 分享 / 时间轴 / 画像 / 待办）+ 成绩申请
+   - 家长会话独立；401 不回学生登录页，直接渲染登录表单
+   - 只读；成绩须「家长申请 + 班主任确认 + 学生同意」后限时可见
+   - 不提供实时定位 / 聊天监看 */
 (function () {
   'use strict';
   var A = window.App;
@@ -10,17 +11,32 @@
   };
 
   var TITLES = {
-    home: ['家长端', '孩子本周概况'],
+    home: ['家长端', '孩子授权可见的内容'],
+    share: ['家校分享', '孩子与班主任发布'],
     timeline: ['成长时间轴', '只收录正向记录'],
     profile: ['画像摘要', '需孩子授权'],
-    todos: ['待配合事项', '学校的协同提醒']
+    todos: ['待配合事项', '学校的协同提醒'],
+    leave: ['请假申请', '提交后由班主任审批'],
+    scores: ['成绩', '需申请并通过孩子同意']
+  };
+  var LEAVE_STATUS = {
+    pending: ['待审批', 'warn'], approved: ['已通过', 'ok'], rejected: ['未通过', '']
   };
   var TYPE_NAME = {
     assess: '测评', homework: '作业', attendance: '考勤', plan: '计划',
     moral: '德育', remind: '提醒', positive: '正向记录', milestone: '里程碑'
   };
+  var CATS = [
+    { key: '', label: '全部' },
+    { key: 'note', label: '孩子分享' },
+    { key: 'performance', label: '在校表现' },
+    { key: 'study', label: '学习' },
+    { key: 'life', label: '生活' },
+    { key: 'exam', label: '考试' },
+    { key: 'notice', label: '通知' }
+  ];
 
-  var state = { authed: false, parentName: '' };
+  var state = { authed: false, child: null, score: null };
 
   function fapi(path, opts) {
     opts = opts || {};
@@ -90,28 +106,80 @@
     return fallback;
   }
 
-  /* ---------------- 未登录：绑定 / 登录 ---------------- */
+  function statusLabel(status) {
+    var map = {
+      pending_teacher: '待班主任确认', pending_student: '待孩子同意',
+      approved: '已授权', rejected: '已驳回', revoked: '已撤销', expired: '已过期'
+    };
+    return map[status] || '';
+  }
+
+  function card(title, bodyHTML, meta) {
+    return '<div class="card"><div class="card-h"><h2>' + title + '</h2>' +
+      (meta ? '<span class="meta">' + A.esc(meta) + '</span>' : '') + '</div>' +
+      '<div class="card-b">' + bodyHTML + '</div></div>';
+  }
+
+  /* ---------------- 未登录：6 位码 / 长期登录 / 绑定 ---------------- */
   function showLogin() {
     state.authed = false;
     chrome(false);
     setTitle('home');
     var el = document.getElementById('view');
     el.innerHTML = '<div class="hello"><h1>家长端</h1>' +
-      '<div class="id">绑定孩子后，看到的是正向成长与协同事项；画像等增强内容需孩子授权。</div></div>' +
+      '<div class="id">输入孩子发给您的 6 位登录码即可查看孩子授权分享的内容。</div></div>' +
       '<div class="card"><div class="card-b">' +
+      '<form id="fam-code-form" autocomplete="off">' +
+      '<label class="tiny" for="fam-code">家长登录码</label>' +
+      '<input class="field big-code" id="fam-code" name="code" maxlength="6" ' +
+      'inputmode="latin" autocapitalize="characters" placeholder="······" required>' +
+      '<button type="submit" class="btn primary block" style="margin-top:12px">登录</button>' +
+      '</form><div id="fam-msg"></div>' +
+      '<div class="row" style="margin-top:12px">' +
+      '<button type="button" class="btn ghost sm" id="fam-toggle-more">长期登录 / 绑定孩子</button></div>' +
+      '<div id="fam-more" hidden style="margin-top:10px">' +
       '<div class="seg" id="fam-mode">' +
-      '<button type="button" data-mode="login" class="on">登录</button>' +
+      '<button type="button" data-mode="login" class="on">学号登录</button>' +
       '<button type="button" data-mode="bind">绑定孩子</button></div>' +
-      '<div id="fam-form"></div>' +
-      '<div id="fam-msg"></div>' +
+      '<div id="fam-form"></div></div>' +
       '</div></div>' +
       '<div class="card"><div class="card-b">' +
-      '<h2 style="font-size:15px;margin-bottom:6px">怎么绑定孩子？</h2>' +
-      '<p class="tiny">1. 孩子在「隐私与数据权利」页生成绑定码（短时有效）；</p>' +
-      '<p class="tiny">2. 您在这个页面选择「绑定孩子」，填写学号、绑定码并设置密码；</p>' +
-      '<p class="tiny">3. 绑定成功后，用学号 + 密码登录即可。</p>' +
-      '<p class="foot-note">家长端只呈现正向成长信息与协同事项，不提供实时定位、聊天记录等监看功能。</p>' +
+      '<h2 style="font-size:15px;margin-bottom:6px">怎么拿到登录码？</h2>' +
+      '<p class="tiny">1. 孩子在「我的 → 隐私与数据权利 → 家长登录码」生成 6 位码；</p>' +
+      '<p class="tiny">2. 码默认 30 分钟有效，可随时撤销；</p>' +
+      '<p class="tiny">3. 一个码最多可登录 5 次，过期请让孩子重新生成。</p>' +
+      '<p class="foot-note">家长端只呈现孩子与班主任主动分享的内容；成绩需另行申请并获孩子同意。</p>' +
       '</div></div>';
+
+    $('#fam-code-form', el).addEventListener('submit', function (e) {
+      e.preventDefault();
+      var msg = document.getElementById('fam-msg');
+      var input = document.getElementById('fam-code');
+      var code = (input.value || '').trim().toUpperCase();
+      var btn = $('button[type="submit"]', e.target);
+      if (code.length !== 6) {
+        msg.innerHTML = '<div class="hintbox">请输入 6 位登录码</div>';
+        return;
+      }
+      btn.disabled = true;
+      msg.innerHTML = '<p class="tiny" style="margin-top:10px">正在登录…</p>';
+      fapi('/api/v1/family/code-login', { body: { code: code } }).then(function () {
+        state.authed = true;
+        chrome(true);
+        try { history.replaceState(null, '', '#/home'); } catch (err) { location.hash = '#/home'; }
+        renderRoute('home');
+        A.toast('登录成功');
+      }).catch(function (err) {
+        btn.disabled = false;
+        msg.innerHTML = '<div class="hintbox">' +
+          A.esc((err && err.message) || '登录失败，请重试') + '</div>';
+      });
+    });
+
+    $('#fam-toggle-more', el).addEventListener('click', function () {
+      var box = document.getElementById('fam-more');
+      if (box) { box.hidden = !box.hidden; }
+    });
 
     function formFor(mode) {
       var box = document.getElementById('fam-form');
@@ -150,15 +218,11 @@
         if (password.length < 6) { msg.innerHTML = '<div class="hintbox">密码至少 6 位</div>'; return; }
       }
       btn.disabled = true;
-      msg.innerHTML = '<p class="tiny" style="margin-top:10px">正在提交…</p>';
-
       var req = mode === 'bind'
         ? fapi('/api/v1/family/bind', { body: { student_no: studentNo, code: code, password: password } })
         : fapi('/api/v1/family/login', { body: { student_no: studentNo, password: password } });
-
-      req.then(function (d) {
+      req.then(function () {
         state.authed = true;
-        state.parentName = (d && (d.parent_name || d.name)) || '';
         chrome(true);
         try { history.replaceState(null, '', '#/home'); } catch (e) { location.hash = '#/home'; }
         renderRoute('home');
@@ -184,50 +248,199 @@
   function pageHome() {
     var el = document.getElementById('view');
     el.innerHTML = A.skeleton(3);
-    fapi('/api/v1/family/home').then(function (d) {
+    fapi('/api/v1/family/child').then(function (d) {
       d = d || {};
-      var child = d.student || d.child || d.profile || {};
-      var week = d.week || d;
-      var assess = d.assess || d.assessment || {};
-      var moralDelta = first(week, ['moral_delta', 'week_delta', 'moral_score'], null);
-      var attendance = first(week, ['attendance_rate', 'attend_rate'], null);
-      var homework = first(week, ['homework_rate', 'submit_rate'], null);
-      var assessDone = first(assess, ['done', 'completed'], first(d, ['assess_done'], null));
-      var assessTotal = first(assess, ['total', 'count'], first(d, ['assess_total'], null));
-      var todoCount = first(d, ['todos_count', 'todo_count', 'pending_todos'], null);
-      var name = child.name || d.student_name || '孩子';
-      var cls = child.class_name || d.class_name || '';
+      state.child = d;
+      var child = d.child || {};
+      var week = d.week || {};
+      var moral = week.moral || null;
+      var attend = week.attendance || null;
+      var homework = week.homework || null;
+      var growth = week.growth || {};
+      var score = d.score_request || null;
 
-      var html = '<div class="hello"><h1>' + A.esc(name) + ' 的成长概况</h1>' +
-        '<div class="id">' + A.esc(cls || '班级待同步') +
-        (state.parentName ? ' · ' + A.esc(state.parentName) : '') + '</div>' +
+      var html = '<div class="hello"><h1>' + A.esc(child.name || '孩子') + ' 的成长概况</h1>' +
+        '<div class="id">' + A.esc(child.class_name || '班级待同步') +
+        (child.major ? ' · ' + A.esc(child.major) : '') +
+        (child.grade ? ' · ' + A.esc(child.grade) : '') + '</div>' +
         '<div class="date"><span class="chip outline">' + A.todayISO() + '</span></div></div>';
 
       html += '<div class="grid2">' +
         '<div class="chan"><div class="ch-name">本周德育净分</div>' +
-        '<div class="ch-val">' + A.na(moralDelta, ' 分') + '</div></div>' +
+        '<div class="ch-val">' + A.na(moral ? moral.week_delta : null, ' 分') + '</div></div>' +
         '<div class="chan"><div class="ch-name">本周出勤率</div>' +
-        '<div class="ch-val">' + A.na(attendance, '%') + '</div></div>' +
+        '<div class="ch-val">' + A.na(attend ? attend.week_rate : null, '%') + '</div></div>' +
         '<div class="chan"><div class="ch-name">作业提交率</div>' +
-        '<div class="ch-val">' + A.na(homework, '%') + '</div></div>' +
+        '<div class="ch-val">' + A.na(homework ? homework.rate : null, '%') + '</div></div>' +
         '<div class="chan"><div class="ch-name">测评进度</div>' +
-        '<div class="ch-val">' + A.na(assessDone, '') + '<small>/ ' + A.na(assessTotal, '') + '</small></div></div>' +
+        '<div class="ch-val">' + A.na(growth.assess_done, '') +
+        '<small>/ ' + A.na(growth.assess_total, '') + '</small></div></div>' +
         '</div>';
 
-      html += '<div class="card"><div class="card-h"><h2>本周协同</h2></div><div class="card-b">' +
-        '<div class="between" style="padding:8px 0;border-bottom:1px solid var(--line)">' +
-        '<span class="tiny">待配合事项</span><b>' + (todoCount == null ? '暂不可用' : todoCount + ' 项') + '</b></div>' +
-        '<p class="tiny" style="margin-top:10px">家长端只呈现正向成长与协同事项；孩子的画像等增强内容需孩子本人授权。</p>' +
-        '<div class="row" style="margin-top:12px">' +
+      var scoreLine;
+      if (d.score_access) {
+        scoreLine = '<span class="badge ok">已授权</span>';
+      } else if (score) {
+        scoreLine = '<span class="badge ' + (score.status === 'pending_student' ? 'warn' : '') + '">' +
+          A.esc(statusLabel(score.status)) + '</span>';
+      } else {
+        scoreLine = '<span class="badge">未申请</span>';
+      }
+      html += card('成绩查看', '<div class="between" style="padding:4px 0">' +
+        '<span class="tiny">需家长申请 · 班主任确认 · 孩子同意</span>' + scoreLine + '</div>' +
+        '<div class="row" style="margin-top:10px">' +
+        '<a class="btn ghost sm" href="#/scores">' +
+        (d.score_access ? '查看成绩' : '申请查看') + '</a></div>');
+
+      html += card('本周协同', '<div class="between" style="padding:4px 0">' +
+        '<span class="tiny">家校分享</span><b>' +
+        (d.scopes && d.scopes.length ? '已开放 ' + d.scopes.length + ' 项' : '基础信息') + '</b></div>' +
+        '<div class="row" style="margin-top:10px">' +
+        '<a class="btn ghost sm" href="#/share">家校分享</a>' +
         '<a class="btn ghost sm" href="#/timeline">成长时间轴</a>' +
-        '<a class="btn ghost sm" href="#/profile">画像摘要</a>' +
-        '<a class="btn ghost sm" href="#/todos">待配合</a>' +
-        '</div></div></div>';
+        '<a class="btn ghost sm" href="#/todos">待配合</a></div>' +
+        '<p class="tiny" style="margin-top:10px">仅展示孩子勾选开放的内容；孩子可随时撤销登录码。</p>');
 
       el.innerHTML = html;
     }).catch(function (err) {
       if (err && err.code === 401) { showLogin(); return; }
+      if (err && err.code === 403) { state.authed = false; showLogin(); return; }
       A.renderError(el, err, pageHome);
+    });
+  }
+
+  /* ---------------- 家校分享 ---------------- */
+  function pageShare() {
+    var el = document.getElementById('view');
+    var current = '';
+    el.innerHTML = A.skeleton(3);
+
+    function load() {
+      fapi('/api/v1/family/feed' + (current ? '?category=' + encodeURIComponent(current) : ''))
+        .then(function (d) {
+          d = d || {};
+          var items = d.items || [];
+          var html = '<div class="hello"><h1>家校分享</h1>' +
+            '<div class="id">孩子主动分享的内容，以及班主任发布的在校表现 / 学习 / 生活 / 考试。</div></div>' +
+            '<div class="seg" id="feed-cats">' + CATS.map(function (c) {
+              return '<button type="button" data-cat="' + c.key + '"' +
+                (c.key === current ? ' class="on"' : '') + '>' + c.label + '</button>';
+            }).join('') + '</div>';
+
+          if (!items.length) {
+            html += '<div class="card"><div class="empty"><div class="eic">🌱</div>' +
+              '<p>暂无可查看的分享</p>' +
+              '<p class="tiny" style="margin-top:4px">孩子或班主任发布后会出现在这里。</p></div></div>';
+          } else {
+            html += '<div class="card"><div class="card-b">' + items.map(function (it) {
+              return '<div class="rowitem"><div class="body">' +
+                '<div class="between"><b>' + A.esc(it.title || '分享') + '</b>' +
+                '<span class="tiny">' + A.esc(A.fmtDate(it.created_at)) + '</span></div>' +
+                (it.content ? '<p>' + A.esc(it.content) + '</p>' : '') +
+                '<div class="tiny" style="margin-top:2px">' +
+                A.esc(it.source_label || '') + ' · ' + A.esc(it.category_label || '') +
+                '</div></div></div>';
+            }).join('') + '</div></div>';
+          }
+          el.innerHTML = html;
+          $all('#feed-cats button', el).forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              current = btn.getAttribute('data-cat') || '';
+              load();
+            });
+          });
+        }).catch(function (err) {
+          if (err && err.code === 401) { showLogin(); return; }
+          A.renderError(el, err, load);
+        });
+    }
+    load();
+  }
+
+  /* ---------------- 成绩（需授权） ---------------- */
+  function pageScores() {
+    var el = document.getElementById('view');
+    el.innerHTML = A.skeleton(3);
+    fapi('/api/v1/family/scores').then(function (d) {
+      d = d || {};
+      var items = d.items || (d.latest && d.latest.items) || [];
+      var history = d.history || [];
+      var html = '<div class="hello"><h1>成绩</h1>' +
+        '<div class="id">已获孩子授权；只显示本人成绩，不排名、不对比班级。</div></div>';
+      if (!items.length) {
+        html += '<div class="card"><div class="empty"><p>暂不可用</p>' +
+          '<p class="tiny" style="margin-top:4px">任课教师尚未上传成绩。</p></div></div>';
+      } else {
+        html += card(d.latest_exam || '最近成绩',
+          '<p class="tiny" style="margin-bottom:8px">' + A.esc(A.fmtDate(d.latest_date)) + '</p>' +
+          items.map(function (it) {
+            return '<div class="between" style="padding:8px 0;border-top:1px solid var(--line)">' +
+              '<span>' + A.esc(it.subject) + '</span><b>' + A.esc(it.score) + ' / ' +
+              A.esc(it.full_score) + '</b></div>';
+          }).join(''));
+        if (history.length > items.length) {
+          html += card('历史成绩', history.map(function (it) {
+            return '<div class="between" style="padding:6px 0;border-top:1px solid var(--line)">' +
+              '<span class="tiny">' + A.esc(it.exam) + ' · ' + A.esc(it.subject) + '</span>' +
+              '<b style="font-size:13px">' + A.esc(it.score) + '</b></div>';
+          }).join(''));
+        }
+      }
+      html += '<p class="foot-note">成绩由各科任课教师上传；如需持续查看，请保持孩子授权有效。</p>';
+      el.innerHTML = html;
+    }).catch(function (err) {
+      if (err && err.code === 401) { showLogin(); return; }
+      if (err && err.code === 403) { renderScoreRequest(el); return; }
+      A.renderError(el, err, pageScores);
+    });
+  }
+
+  function renderScoreRequest(el) {
+    el.innerHTML = A.skeleton(2);
+    fapi('/api/v1/family/score-requests').then(function (d) {
+      d = d || {};
+      var latest = d.latest || null;
+      var html = '<div class="hello"><h1>成绩查看申请</h1>' +
+        '<div class="id">成绩属敏感数据，需您向班主任提出申请，并经孩子本人同意。</div></div>';
+      if (latest) {
+        html += card('申请状态', '<div class="between" style="padding:4px 0">' +
+          '<span class="tiny">' + A.esc(latest.created_at ? A.fmtDT(latest.created_at) : '') + '</span>' +
+          '<span class="badge ' + (latest.status === 'approved' ? 'ok' :
+            (latest.status === 'rejected' ? '' : 'warn')) + '">' +
+          A.esc(statusLabel(latest.status)) + '</span></div>' +
+          (latest.reason ? '<p class="tiny">申请说明：' + A.esc(latest.reason) + '</p>' : '') +
+          (latest.teacher_note ? '<p class="tiny">班主任：' + A.esc(latest.teacher_note) + '</p>' : '') +
+          (latest.student_note ? '<p class="tiny">孩子：' + A.esc(latest.student_note) + '</p>' : '') +
+          (latest.expires_at ? '<p class="tiny">授权至 ' + A.esc(A.fmtDT(latest.expires_at)) + '</p>' : ''));
+      }
+      var canApply = !latest || ['rejected', 'revoked', 'expired'].indexOf(latest.status) >= 0;
+      html += card('提出申请', (canApply
+        ? '<p class="tiny">提交后由班主任确认，再转给孩子同意；孩子同意后 30 天内可查看。</p>' +
+          '<textarea class="field" id="score-reason" rows="3" maxlength="200" ' +
+          'placeholder="申请说明（选填），如：想了解孩子近期学习情况"></textarea>' +
+          '<button type="button" class="btn primary block" id="score-apply" ' +
+          'style="margin-top:10px">向班主任申请查看成绩</button>'
+        : '<p class="tiny">当前申请正在处理中，请耐心等待。</p>') +
+        '<div class="row" style="margin-top:12px">' +
+        '<a class="btn ghost sm" href="#/home">回首页</a></div>');
+      el.innerHTML = html;
+      var btn = document.getElementById('score-apply');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          btn.disabled = true;
+          fapi('/api/v1/family/score-requests', {
+            body: { reason: ($('#score-reason') || {}).value || '' }
+          }).then(function () {
+            A.toast('申请已提交，等待班主任确认');
+            renderScoreRequest(el);
+          }).catch(function (err) {
+            btn.disabled = false;
+            A.toast((err && err.message) || '提交失败');
+          });
+        });
+      }
+    }).catch(function (err) {
+      A.renderError(el, err, function () { renderScoreRequest(el); });
     });
   }
 
@@ -256,6 +469,13 @@
       el.innerHTML = html;
     }).catch(function (err) {
       if (err && err.code === 401) { showLogin(); return; }
+      if (err && err.code === 403) {
+        el.innerHTML = '<div class="card"><div class="empty"><div class="eic">🔒</div>' +
+          '<p>孩子未向您开放成长时间轴</p>' +
+          '<p class="tiny" style="margin-top:4px">可在「家校分享」查看孩子主动分享的内容。</p>' +
+          '<a class="btn ghost" href="#/share" style="margin-top:12px">去看分享</a></div></div>';
+        return;
+      }
       A.renderError(el, err, pageTimeline);
     });
   }
@@ -293,40 +513,33 @@
           A.esc(A.fmtDate(d.expires_at)) + '</span></div>' : '') + '</div>';
 
       if (plain.length) {
-        html += '<div class="card"><div class="card-h"><h2>白话版</h2></div><div class="card-b">' +
-          plain.map(function (s) { return '<p class="tiny" style="margin-bottom:4px">' + A.esc(s) + '</p>'; }).join('') +
-          '</div></div>';
+        html += card('白话版', plain.map(function (s) {
+          return '<p class="tiny" style="margin-bottom:4px">' + A.esc(s) + '</p>';
+        }).join(''));
       }
-
       if (tags.length) {
-        html += '<div class="card"><div class="card-h"><h2>成长标签</h2></div><div class="card-b"><div class="row">' +
-          tags.map(function (t) {
-            var name = String(t.dim || t.name || t.key || '').split(':').pop();
-            var isDev = t.type === 'develop' || t.type === 'weak';
-            return '<span class="chip ' + (isDev ? 'warn' : 'pos') + '">' +
-              (isDev ? '待发展 · ' : '优势 · ') + A.esc(name) + '</span>';
-          }).join('') + '</div></div></div>';
+        html += card('成长标签', '<div class="row">' + tags.map(function (t) {
+          var name = String(t.dim || t.name || t.key || '').split(':').pop();
+          var isDev = t.type === 'develop' || t.type === 'weak';
+          return '<span class="chip ' + (isDev ? 'warn' : 'pos') + '">' +
+            (isDev ? '待发展 · ' : '优势 · ') + A.esc(name) + '</span>';
+        }).join('') + '</div>');
       }
-
       if (radar) {
         var keys = Object.keys(radar);
-        html += '<div class="card"><div class="card-h"><h2>维度概览</h2></div><div class="card-b">' +
-          keys.map(function (k) {
-            var v = Math.max(0, Math.min(100, Number(radar[k]) || 0));
-            return '<div class="dim"><span class="name">' + A.esc(String(k).split(':').pop()) + '</span>' +
-              '<div class="bar"><i style="width:' + v + '%"></i></div>' +
-              '<span class="val">' + v + '</span></div>';
-          }).join('') + '</div></div>';
+        html += card('维度概览', keys.map(function (k) {
+          var v = Math.max(0, Math.min(100, Number(radar[k]) || 0));
+          return '<div class="dim"><span class="name">' + A.esc(String(k).split(':').pop()) + '</span>' +
+            '<div class="bar"><i style="width:' + v + '%"></i></div>' +
+            '<span class="val">' + v + '</span></div>';
+        }).join(''));
       }
-
       if (advice.length) {
-        html += '<div class="card"><div class="card-h"><h2>发展建议</h2></div><div class="card-b">' +
-          advice.slice(0, 5).map(function (a) {
-            var text = typeof a === 'string' ? a : (a.text || a.content || '');
-            return '<div class="rowitem"><div class="body"><p>' + A.esc(text) + '</p></div></div>';
-          }).join('') + '</div></div>';
+        html += card('发展建议', advice.slice(0, 5).map(function (a) {
+          var text = typeof a === 'string' ? a : (a.text || a.content || '');
+          return '<div class="rowitem"><div class="body"><p>' + A.esc(text) + '</p></div></div>';
+        }).join(''));
       }
-
       html += '<p class="foot-note">以上内容由孩子授权展示，孩子可随时撤销。</p>';
       el.innerHTML = html;
     }).catch(function (err) {
@@ -375,6 +588,90 @@
     });
   }
 
+  /* ---------------- 请假申请 ---------------- */
+  function dayPlus(days) {
+    var d = new Date();
+    d.setDate(d.getDate() + days);
+    var mm = String(d.getMonth() + 1).padStart(2, '0');
+    var dd = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + mm + '-' + dd;
+  }
+
+  function pageLeave() {
+    var el = document.getElementById('view');
+    el.innerHTML = A.skeleton(2);
+    fapi('/api/v1/family/leaves').then(function (d) {
+      d = d || {};
+      var items = d.items || [];
+      var types = d.types || ['事假', '病假', '其他'];
+      var html = '<div class="hello"><h1>请假申请</h1>' +
+        '<div class="id">为孩子提交请假，班主任审批后可在本页查看结果。</div></div>';
+
+      html += card('提交申请',
+        '<div style="margin-bottom:10px"><label class="tiny" for="leave-type">请假类型</label>' +
+        '<select class="field" id="leave-type">' + types.map(function (t) {
+          return '<option value="' + A.esc(t) + '">' + A.esc(t) + '</option>';
+        }).join('') + '</select></div>' +
+        '<div class="row" style="gap:10px">' +
+        '<div style="flex:1"><label class="tiny" for="leave-from">开始日期</label>' +
+        '<input class="field" type="date" id="leave-from" value="' + dayPlus(0) + '"></div>' +
+        '<div style="flex:1"><label class="tiny" for="leave-to">结束日期</label>' +
+        '<input class="field" type="date" id="leave-to" value="' + dayPlus(1) + '"></div></div>' +
+        '<div style="margin-top:10px"><label class="tiny" for="leave-reason">请假事由</label>' +
+        '<textarea class="field" id="leave-reason" rows="3" maxlength="200" ' +
+        'placeholder="请说明原因，如：感冒发热需在家休息"></textarea></div>' +
+        '<button type="button" class="btn primary block" id="leave-submit" ' +
+        'style="margin-top:12px">提交请假申请</button>' +
+        '<p class="tiny" style="margin-top:8px">单次最多 30 天；同一时段不可重复提交。</p>');
+
+      if (!items.length) {
+        html += '<div class="card"><div class="empty"><div class="eic">📄</div>' +
+          '<p>还没有请假申请</p></div></div>';
+      } else {
+        html += card('我的申请', items.map(function (it) {
+          var st = LEAVE_STATUS[it.status] || [it.status_label || it.status, ''];
+          return '<div class="rowitem"><div class="body">' +
+            '<div class="between"><b>' + A.esc(it.leave_type) + ' · ' +
+            A.esc(it.date_from) + ' 至 ' + A.esc(it.date_to) + '（' + it.days + ' 天）</b>' +
+            '<span class="badge ' + st[1] + '">' + A.esc(st[0]) + '</span></div>' +
+            (it.reason ? '<p>' + A.esc(it.reason) + '</p>' : '') +
+            (it.decision_note ? '<p class="tiny">班主任：' + A.esc(it.decision_note) + '</p>' : '') +
+            '</div></div>';
+        }).join(''));
+      }
+      html += '<p class="foot-note">请假审批结果由班主任在本班工作台处理；如需紧急离校请电话联系班主任。</p>';
+      el.innerHTML = html;
+
+      var btn = document.getElementById('leave-submit');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          var from = (document.getElementById('leave-from') || {}).value || '';
+          var to = (document.getElementById('leave-to') || {}).value || '';
+          var reason = ((document.getElementById('leave-reason') || {}).value || '').trim();
+          if (!from || !to) { A.toast('请选择请假起止日期'); return; }
+          if (from > to) { A.toast('开始日期不能晚于结束日期'); return; }
+          if (!reason) { A.toast('请填写请假事由'); return; }
+          btn.disabled = true;
+          fapi('/api/v1/family/leave', {
+            body: {
+              leave_type: (document.getElementById('leave-type') || {}).value,
+              date_from: from, date_to: to, reason: reason
+            }
+          }).then(function () {
+            A.toast('请假申请已提交，等待班主任审批');
+            pageLeave();
+          }).catch(function (err) {
+            btn.disabled = false;
+            A.toast((err && err.message) || '提交失败，请重试');
+          });
+        });
+      }
+    }).catch(function (err) {
+      if (err && err.code === 401) { showLogin(); return; }
+      A.renderError(el, err, pageLeave);
+    });
+  }
+
   /* ---------------- 路由 ---------------- */
   function parseName() {
     var raw = String(location.hash || '').replace(/^#\/?/, '').split('?')[0];
@@ -388,9 +685,12 @@
     chrome(true);
     setTitle(name);
     window.scrollTo(0, 0);
+    if (name === 'share') { pageShare(); return; }
+    if (name === 'scores') { pageScores(); return; }
     if (name === 'timeline') { pageTimeline(); return; }
     if (name === 'profile') { pageProfile(); return; }
     if (name === 'todos') { pageTodos(); return; }
+    if (name === 'leave') { pageLeave(); return; }
     pageHome();
   }
 
@@ -427,15 +727,14 @@
       });
     }
 
-    // 服务端已判定会话：未登录页不发起 /family/home，避免控制台出现预期内的 403
     var authedHint = document.body.getAttribute('data-authed') === '1';
     if (!authedHint) {
       showLogin();
       return;
     }
-    fapi('/api/v1/family/home').then(function (d) {
+    fapi('/api/v1/family/child').then(function (d) {
       state.authed = true;
-      state.home = d;
+      state.child = d;
       chrome(true);
       renderRoute(parseName());
     }).catch(function () {

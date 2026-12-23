@@ -225,23 +225,101 @@ input[type=search]:focus,select:focus{border-color:var(--gold)}
 .tabs button:hover{color:var(--red)}
 .tabs button.on{color:var(--red);font-weight:600;border-bottom-color:var(--red)}
 a.btn{display:inline-block;text-decoration:none;line-height:1.5}
-.dorm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
-.dorm-card{border:1px solid var(--line);border-radius:5px;background:#fff;padding:10px 12px;
-  text-align:left;cursor:pointer;font:inherit;color:inherit;transition:border-color .15s,box-shadow .15s}
-.dorm-card:hover{border-color:var(--gold)}
-.dorm-card.sel{border-color:var(--red);box-shadow:0 0 0 2px rgba(74,12,12,.1)}
-.dorm-card.full{background:#FCFAF5}
-.dorm-card .t{font-size:14px;font-weight:600;color:var(--red)}
-.dorm-card .m{font-size:12px;color:var(--sub);margin-top:4px}
-.dorm-card .r{font-size:11.5px;color:var(--muted);margin-top:2px}
-.stu-pick{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:4px;background:#fff}
-.stu-pick label{display:flex;align-items:center;gap:9px;padding:8px 12px;
-  border-bottom:1px solid var(--line-soft);cursor:pointer;font-size:13px}
-.stu-pick label:last-child{border-bottom:0}
-.stu-pick label:hover{background:#FCFAF5}
-.stu-pick .stu-meta em{font-style:normal;color:var(--muted);font-size:12px;margin:0 4px}
+/* 上下分栏布局 */
+#rosterDorms .card{margin-bottom:14px}
+.dorm-plan-scroll{overflow-x:auto;overflow-y:hidden;padding:8px 14px 6px;background:#FCFAF4;
+  -webkit-overflow-scrolling:touch}
+.dorm-floor-svg{display:block;width:100%;min-width:924px;height:auto}
+.dorm-plan-scroll::-webkit-scrollbar{height:7px}
+.dorm-plan-scroll::-webkit-scrollbar-track{background:#F4EFE4;border-radius:4px}
+.dorm-plan-scroll::-webkit-scrollbar-thumb{background:#D8C48A;border-radius:4px}
+/* 寝室区块交互 */
+.dorm-room{cursor:pointer;outline:none}
+.dorm-room .room-fill{transition:fill .16s ease,stroke .16s ease}
+.dorm-room:hover .room-fill{fill:#FBF5E4}
+.dorm-room.on .room-fill,.dorm-room.on:hover .room-fill{fill:#FCEDEA;stroke:#C62828}
+.dorm-room:focus-visible .room-fill{stroke:#C9A84C;stroke-width:2.2}
+.dorm-room.is-void{cursor:default}
+.dorm-room.is-void:hover .room-fill{fill:#F7F5EE}
+/* 寝室安排 · 楼栋 / 楼层横向按钮组 */
+.dorm-toolbar{gap:14px;align-items:center}
+.seg-group{display:inline-flex;gap:6px;padding:3px;background:#F5F1E7;border:1px solid var(--line);
+  border-radius:8px}
+.seg{position:relative;border:0;background:transparent;border-radius:6px;padding:6px 13px;
+  font-size:12.5px;font-weight:600;color:var(--sub);cursor:pointer;line-height:1.25;
+  transition:background .16s ease,color .16s ease,box-shadow .16s ease;display:flex;
+  flex-direction:column;align-items:center;gap:1px;white-space:nowrap}
+.seg .seg-sub{font-size:9.5px;font-weight:400;color:var(--muted);letter-spacing:.02em}
+.seg:hover{background:#EFE8D8;color:var(--red)}
+.seg.on{background:linear-gradient(145deg,#5C1010,#4A0C0C);color:#F7EFD8;
+  box-shadow:0 2px 8px rgba(74,12,12,.24)}
+.seg.on .seg-sub{color:rgba(247,239,216,.72)}
+.seg.on.boy{background:linear-gradient(145deg,#3C4E77,#2F3E62)}
+.seg.on.girl{background:linear-gradient(145deg,#8A3B52,#74303F)}
+.seg:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+
+/* 平面图 + 侧边班级寝室清单 */
+.dorm-layout{display:grid;grid-template-columns:minmax(0,1fr) 258px;gap:14px;align-items:start;
+  margin-bottom:14px}
+.dorm-layout .card{margin-bottom:0}
+.dorm-side{position:sticky;top:12px}
+.dorm-side .card-body{padding:12px 14px;max-height:520px;overflow:auto}
+.dorm-side-empty{text-align:center;padding:16px 6px;color:var(--muted);font-size:12px;line-height:1.7}
+.dorm-side-empty b{display:block;color:var(--red);font-size:12.5px;margin-bottom:4px}
+.side-block{margin-bottom:14px}
+.side-title{font-size:12px;font-weight:600;color:var(--red);margin-bottom:7px;
+  display:flex;align-items:center;justify-content:space-between}
+.side-title .count{font-size:11px;color:var(--muted);font-weight:400}
+.room-chips{display:flex;flex-wrap:wrap;gap:5px}
+.room-chip{border:1px solid #E3D9C4;background:#FBF8F0;color:#4A4136;border-radius:4px;
+  padding:2px 7px;font-size:11.5px;font-family:ui-monospace,Consolas,monospace;cursor:pointer;
+  transition:all .14s ease}
+.room-chip:hover{border-color:var(--red);color:var(--red);background:#FBF1DC}
+.side-none{margin:0;font-size:11.5px;color:var(--muted)}
+.side-tip{margin:6px 0 0;font-size:10.5px;color:var(--muted);border-top:1px dashed var(--line);
+  padding-top:8px}
+@media (max-width:1180px){
+  .dorm-layout{grid-template-columns:1fr}
+  .dorm-side{position:static}
+  .dorm-side .card-body{max-height:none}
+}
+
+/* 权限不足弹窗 */
+.deny-box{max-width:400px;text-align:center;padding:26px 24px 0}
+.deny-ico{width:46px;height:46px;margin:0 auto 12px;border-radius:50%;background:var(--danger-bg);
+  color:var(--danger);font-size:24px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.deny-title{margin:0 0 8px;font-size:16px;color:var(--red);letter-spacing:.05em}
+.deny-text{margin:0 0 6px;font-size:13px;color:var(--sub);line-height:1.75}
+.deny-box .modal-foot{justify-content:center;border-top:0;padding:16px 0 20px}
+
+/* 图例 */
+.dorm-legend{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--sub)}
+.dorm-legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;
+  vertical-align:-1px;border:1px solid #DCD5C6}
+.dorm-tip{margin:0;font-size:12px;color:var(--sub);line-height:1.8;background:#FBF8F0;
+  border:1px dashed var(--line);border-radius:6px;padding:10px 12px}
+.dorm-td-loading{padding:18px 10px;text-align:center;color:var(--muted);font-size:12px}
+
+/* 下半区：寝室详情 */
+.dorm-info{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;padding:10px 4px 12px;
+  border-bottom:1px solid var(--line-soft);background:#FBF6E6;border-radius:4px}
+.dorm-room-big{font-size:26px;font-weight:700;color:var(--red);font-family:monospace;
+  letter-spacing:1px}
+.dorm-room-meta{font-size:13px;color:var(--sub)}
+.dorm-ops .hint{flex:1}
+.dorm-block{margin-bottom:14px}
+.dorm-block-gap{margin-top:16px;border-top:1px dashed var(--line);padding-top:12px}
+.block-title{font-size:13.5px;font-weight:600;color:var(--red);margin:4px 4px 8px;
+  letter-spacing:.02em}
+.block-title .count{font-size:12px;color:var(--muted);font-weight:400;margin-left:8px}
+/* 寝室详情表：沿用米色底纹，避免通用蓝色斑马纹与政教处配色冲突 */
+#dormDetailBody tbody tr:nth-child(even) td{background:#FCFAF5}
+#dormDetailBody tbody tr:hover td{background:#FBF5E4}
+#dormDetailBody .tbl-scroll table{min-width:0}
+#dormDetailBody th,#dormDetailBody td{padding:9px 10px}
 @media (max-width:860px){
-  .dorm-grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+  .dorm-room-big{font-size:22px}
+  .dorm-info{padding:8px 4px}
 }
 .toolbar input[type=text],.toolbar input[type=number]{border:1px solid var(--line);border-radius:3px;
   padding:6px 10px;font-size:12.5px;color:var(--ink)}

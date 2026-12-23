@@ -294,6 +294,27 @@ def init_db():
     # 学生成长门户建表（函数内 import，避免循环依赖）；旧库启动即升级
     from tasks.modules.student import student_portal
     student_portal.ensure_schema()
+    # 家校分享 / 家长授权码 / 成绩授权申请表（函数内 import，避免循环依赖）
+    from tasks.domain.collaboration import family_share
+    family_share.ensure_schema()
+    # 任课教师成绩录入（任教绑定 / 考试批次 / 分数）
+    from tasks.domain.growth import exam_scores
+    exam_scores.ensure_schema()
+    # 家长请假申请与班主任审批
+    from tasks.domain.collaboration import leave_requests
+    leave_requests.ensure_schema()
+    # 测评画像回流授权（学生决定是否向班主任开放）
+    from tasks.domain.growth import portrait
+    portrait.ensure_schema()
+    # 统一通知中心
+    from tasks.domain.collaboration import notifications
+    notifications.ensure_schema()
+    # 教务处（课程表 / 校级考试）
+    from tasks.domain import academic
+    academic.init()
+    # 安防系统归寝简报操作日志
+    from tasks.domain.growth import security_brief
+    security_brief.ensure_schema()
 
 
 def audit(ctx, action, result="ok", resource="", detail=""):

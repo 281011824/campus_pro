@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>归寝简报录入 · 京山市中等职业技术学校</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; background: #f0f2f5; color: #1f2937; padding: 24px; }
+  .wrap { max-width: 960px; margin: 0 auto; }
+  .head { background: #fff; border-radius: 10px; padding: 20px 24px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .head h1 { font-size: 20px; margin-bottom: 6px; }
+  .head p { font-size: 13px; color: #6b7280; }
+  .card { background: #fff; border-radius: 10px; padding: 20px 24px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .card h2 { font-size: 15px; margin-bottom: 12px; border-left: 3px solid #2563eb; padding-left: 8px; }
+  .row { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .field { flex: 1; min-width: 180px; }
+  .field label { display: block; font-size: 13px; color: #374151; margin-bottom: 4px; }
+  .field input { width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 14px; }
+  textarea { width: 100%; min-height: 220px; padding: 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; font-family: Consolas, "Microsoft YaHei", monospace; resize: vertical; }
+  .btns { display: flex; gap: 10px; margin-top: 12px; }
+  .btn { padding: 9px 22px; border: none; border-radius: 6px; font-size: 14px; cursor: pointer; }
+  .btn.primary { background: #2563eb; color: #fff; }
+  .btn.primary:hover { background: #1d4ed8; }
+  .btn.ghost { background: #fff; border: 1px solid #d1d5db; color: #374151; }
+  .result { margin-top: 14px; display: none; }
+  .result.show { display: block; }
+  .result .ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; padding: 10px 14px; border-radius: 6px; font-size: 13px; margin-bottom: 8px; }
+  .result .warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 10px 14px; border-radius: 6px; font-size: 13px; margin-bottom: 8px; }
+  .result .err { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 10px 14px; border-radius: 6px; font-size: 13px; margin-bottom: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  th, td { border: 1px solid #e5e7eb; padding: 7px 10px; text-align: left; }
+  th { background: #f9fafb; color: #374151; }
+  .hint { font-size: 12px; color: #6b7280; margin-top: 8px; line-height: 1.7; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; }
+  .tag.ok { background: #ecfdf5; color: #065f46; }
+  .tag.warn { background: #fffbeb; color: #92400e; }
+  .tag.err { background: #fef2f2; color: #991b1b; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+  .tab { padding: 8px 18px; border-radius: 6px; background: #fff; border: 1px solid #d1d5db; cursor: pointer; font-size: 14px; }
+  .tab.on { background: #2563eb; color: #fff; border-color: #2563eb; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>每日学生归寝统计简报录入</h1>
+    <p>数据来源：学校安防系统 · 手动录入模式（复制粘贴简报文本，系统自动解析）</p>
+  </div>
+
+  <div class="tabs">
+    <button type="button" class="tab on" data-tab="manual">手动录入</button>
+    <button type="button" class="tab" data-tab="auto">自动对接说明</button>
+  </div>
+
+  <div class="card" id="tab-manual">
+    <h2>简报内容</h2>
+    <div class="row">
+      <div class="field">
+        <label>班级编号（可选，简报中含"XXXX班"时自动识别）</label>
+        <input type="text" id="classId" placeholder="如 2607">
+      </div>
+      <div class="field">
+        <label>统计日期（可选，简报中含日期时自动识别）</label>
+        <input type="date" id="briefDate">
+      </div>
+    </div>
+    <textarea id="briefText" placeholder="粘贴安防系统归寝统计简报，例如：
+
+2026-12-10 2607班 归寝统计
+01 已归
+02 迟归 22:15
+03 未归
+04 已归 21:40
+
+支持格式：每行一条，学号+状态（已归/迟归/未归）；班级与日期可写在标题行。"></textarea>
+    <div class="btns">
+      <button type="button" class="btn primary" id="btnSubmit">解析并入库</button>
+      <button type="button" class="btn ghost" id="btnClear">清空</button>
+    </div>
+    <div class="result" id="result"></div>
+    <p class="hint">
+      解析规则：自动识别 YYYY-MM-DD / YYYY年M月D日 日期、"XXXX班"班级编号、学号（01 / 1号 / 001）与状态词
+      （已归/归寝/就寝→已归寝；迟归/晚归→迟归；未归/缺寝→未归寝）。无法识别的行会逐条提示，不会静默丢弃。
+      入库采用幂等覆盖：同一班级同一天同一学号重复提交，以最后一次为准。
+    </p>
+  </div>
+
+  <div class="card" id="tab-auto" style="display:none">
+    <h2>自动对接模式（RESTful API）</h2>
+    <p style="font-size:13px;color:#374151;line-height:1.8">
+      学校安防系统可通过 <code>POST /api/v1/dorm/brief/push</code> 自动推送归寝统计数据，
+      请求头携带 <code>X-Api-Key</code>（由管理员在服务端配置 <code>DORM_BRIEF_API_KEY</code> 后下发），
+      请求体示例：
+    </p>
+    <pre style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:12px;font-size:12px;margin-top:10px;overflow:auto">{
+  "source": "安防系统",
+  "class_id": "2607",
+  "date": "2026-12-10",
+  "records": [
+    {"student_id": "001", "status": "returned"},
+    {"student_id": "002", "status": "late"},
+    {"student_id": "003", "status": "unreturned"}
+  ]
+}</pre>
+    <p style="font-size:13px;color:#374151;line-height:1.8;margin-top:10px">
+      status 取值：returned（已归寝）/ late（迟归）/ unreturned（未归寝），也接受中文状态词。
+      接口文档详见 <code>website/docs/归寝简报接口文档.md</code>。
+    </p>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  document.querySelectorAll('.tab').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.tab').forEach(function (b) { b.className = 'tab' + (b === btn ? ' on' : ''); });
+      $('tab-manual').style.display = btn.dataset.tab === 'manual' ? '' : 'none';
+      $('tab-auto').style.display = btn.dataset.tab === 'auto' ? '' : 'none';
+    });
+  });
+
+  $('btnClear').addEventListener('click', function () {
+    $('briefText').value = ''; $('classId').value = ''; $('briefDate').value = '';
+    $('result').className = 'result'; $('result').innerHTML = '';
+  });
+
+  function render(data) {
+    var box = $('result');
+    var html = '';
+    if (data.accepted > 0) {
+      html += '<div class="ok">接收成功：共解析 ' + data.accepted + ' 条，新增 ' + data.inserted +
+        ' 条，覆盖更新 ' + data.updated + ' 条' + (data.skipped ? '，跳过 ' + data.skipped + ' 条' : '') +
+        '。数据已同步至班主任工作台。</div>';
+    }
+    if (data.skipped > 0) {
+      html += '<div class="warn">有 ' + data.skipped + ' 条记录未通过校验：</div><table><tr><th>行号</th><th>内容</th><th>原因</th></tr>' +
+        (data.errors || []).map(function (e) {
+          return '<tr><td>' + (e.line || e.index) + '</td><td>' + esc(e.text) + '</td><td>' + esc(e.reason) + '</td></tr>';
+        }).join('') + '</table>';
+    }
+    if (data.parse_errors && data.parse_errors.length) {
+      html += '<div class="warn">以下行无法解析：</div><table><tr><th>行号</th><th>内容</th><th>原因</th></tr>' +
+        data.parse_errors.map(function (e) {
+          return '<tr><td>' + e.line + '</td><td>' + esc(e.text) + '</td><td>' + esc(e.reason) + '</td></tr>';
+        }).join('') + '</table>';
+    }
+    box.innerHTML = html || '<div class="ok">处理完成</div>';
+    box.className = 'result show';
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  $('btnSubmit').addEventListener('click', async function () {
+    var text = $('briefText').value.trim();
+    if (!text) { alert('请先粘贴简报内容'); return; }
+    var body = { text: text };
+    var cid = $('classId').value.trim(); if (cid) body.class_id = cid;
+    var d = $('briefDate').value; if (d) body.date = d;
+    var btn = $('btnSubmit'); btn.disabled = true; btn.textContent = '处理中…';
+    try {
+      var r = await fetch('/api/v1/dorm/brief/manual', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      var j = await r.json();
+      if (j.code === 0 && j.data) { render(j.data); }
+      else { $('result').innerHTML = '<div class="err">' + esc(j.message || j.error || '处理失败') + '</div>'; $('result').className = 'result show'; }
+    } catch (e) {
+      $('result').innerHTML = '<div class="err">网络异常，请重试</div>'; $('result').className = 'result show';
+    } finally {
+      btn.disabled = false; btn.textContent = '解析并入库';
+    }
+  });
+})();
+</script>
+</body>
+</html>

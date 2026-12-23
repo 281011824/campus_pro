@@ -31,7 +31,10 @@ interfaces  ──▶  modules  ──▶  domain  ──▶  shared
 | `modules/supervisor/` | 教官寝管空间 | ✅ 已实现并部署 | dorms, inspection |
 | `modules/student/` | 学生空间 | ✅ 已实现并部署 | student_portal, student_accounts |
 | `modules/leader/` | 校领导空间 | ✅ 已实现并部署 | admins |
-| `modules/subject_teacher/` | 任课老师空间 | ⏳ 预留占位 | （当前部署版本未实现）|
+| `modules/subject_teacher/` | 任课老师空间 | ✅ 成绩录入（任教绑定 + 考试批次，成绩域见 `domain/growth/exam_scores.py`）| （业务规则在领域层）|
+
+> 家长不是独立账号体系：学生生成 6 位实时登录码，家长凭码只读查看「孩子主动分享 + 班主任发布」的内容；
+> 分享内核与成绩查看授权申请位于 `domain/collaboration/family_share.py`，家长页面复用 `modules/student` 的只读派生数据。
 
 ## 目录结构
 
@@ -54,9 +57,11 @@ tasks/
 │   ├── growth/                    #   学生成长子域
 │   │   ├── growth.py              #     成长导航只读派生区
 │   │   ├── growth_archive.py      #     成长档案（五维记录）
+│   │   ├── exam_scores.py         #     任课教师成绩录入（任教绑定/批次/分数）
 │   │   └── datadomains.py         #     十四个数据域采集与聚合
 │   └── collaboration/             #   协同子域
 │       ├── space.py               #     共建空间 / 共享上下文
+│       ├── family_share.py        #     家长授权码/家校分享/成绩查看授权
 │       └── federation.py          #     同类横向协同
 │
 ├── modules/                       # 角色垂直模块

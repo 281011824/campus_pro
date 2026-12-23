@@ -80,6 +80,8 @@ FIXED_ROUTES = (
     ("GET", "/api/v1/moral/summary"),
     ("POST", "/api/v1/moral/event"),
     ("POST", "/api/v1/moral/confirm"),
+    # 课堂天地：班主任只读查看本班级课程表
+    ("GET", "/api/v1/timetable/class-view"),
 )
 GROWTH_LEAVES = (
     "overview", "attention", "derived", "balance", "goals",
@@ -177,3 +179,74 @@ for method, path in API_ROUTES:
         methods=[method],
         response_model=None,
     )
+
+
+# ---------------------------------------------------------------- 课堂天地导出（班主任只读）
+import io
+from urllib.parse import quote
+from fastapi.responses import StreamingResponse
+
+from tasks.domain.academic import timetable as _tt
+from tasks.domain.growth.exam_scores import current_term as _cur_term
+from tasks.shared import db
+
+
+def _resolve_timetable_params(request):
+    """解析 session → class_id，校验班主任身份。"""
+    auth_user = resolve_auth_user(request)
+    if not auth_user and wecom_oauth.auth_required():
+        return None, Response(
+            content=json.dumps({"code": "unauthorized", "error": "未登录"}, ensure_ascii=False),
+            status_code=401, headers={"content-type": "application/json; charset=utf-8"})
+    # 查 session 拿 class_ids
+    session_id = request.query_params.get("session_id", "").strip()
+    class_id = request.query_params.get("class_id", "").strip()
+    if session_id:
+        row = db.q("SELECT class_ids FROM sessions WHERE session_id=?", (session_id,), one=True)
+        if row:
+            import json as _j
+            cids = _j.loads(str(row.get("class_ids") or "[]"))
+            if cids and not class_id:
+                class_id = str(cids[0])
+            elif class_id and str(class_id) not in [str(c) for c in cids]:
+                return None, Response(
+                    content=json.dumps({"code": "forbidden", "error": "非本班班级"}, ensure_ascii=False),
+                    status_code=403, headers={"content-type": "application/json; charset=utf-8"})
+    if not class_id:
+        return None, Response(
+            content=json.dumps({"code": "bad_request", "error": "缺少班级参数"}, ensure_ascii=False),
+            status_code=400, headers={"content-type": "application/json; charset=utf-8"})
+    term = request.query_params.get("term", "").strip() or _cur_term()
+    return (class_id, term), None
+
+
+@router.get("/timetable/export-xlsx")
+async def head_teacher_timetable_export_xlsx(request: Request):
+    """班主任导出本班课程表 Excel（复用教务处 _timetable_xlsx）。"""
+    params, err = _resolve_timetable_params(request)
+    if err:
+        return err
+    class_id, term = params
+    # 复用教务处模块的数据采集和导出函数
+    from app.api.v1.academic import _collect_timetable, _timetable_xlsx
+    data = _collect_timetable(class_id, term)
+    filename = "课程表_%s_%s.xlsx" % (data["class_name"], term)
+    buf = io.BytesIO(_timetable_xlsx(data))
+    headers = {"Content-Disposition": "attachment; filename*=UTF-8''%s" % quote(filename)}
+    return StreamingResponse(buf, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                             headers=headers)
+
+
+@router.get("/timetable/export-pdf")
+async def head_teacher_timetable_export_pdf(request: Request):
+    """班主任导出本班课程表 PDF（复用教务处 _timetable_pdf）。"""
+    params, err = _resolve_timetable_params(request)
+    if err:
+        return err
+    class_id, term = params
+    from app.api.v1.academic import _collect_timetable, _timetable_pdf
+    data = _collect_timetable(class_id, term)
+    filename = "课程表_%s_%s.pdf" % (data["class_name"], term)
+    buf = io.BytesIO(_timetable_pdf(data))
+    headers = {"Content-Disposition": "attachment; filename*=UTF-8''%s" % quote(filename)}
+    return StreamingResponse(buf, media_type="application/pdf", headers=headers)

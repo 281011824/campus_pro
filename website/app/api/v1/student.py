@@ -14,6 +14,8 @@ from fastapi.responses import JSONResponse
 
 from app.services import student_auth
 from tasks.shared import db
+from tasks.domain.collaboration import family_share, leave_requests
+from tasks.domain.growth import portrait
 from tasks.modules.student import student_portal as portal
 
 router = APIRouter()
@@ -210,8 +212,19 @@ async def student_timeline(request: Request,
         return err
     try:
         return _ok(portal.timeline(stu["class_id"], stu["student_id"], kind, page, size))
-    except portal.PortalError as exc:
+    except (portal.PortalError, family_share.FamilyShareError) as exc:
         return _portal_error(exc)
+
+
+# ---------------------------------------------------------------- 请假结果
+@router.get("/student/leaves")
+async def student_leaves(request: Request):
+    """本人请假申请与审批结果（家长提交）；查看后标记已读。"""
+    stu, err = student_auth.student_or_error(request)
+    if err:
+        return err
+    items = leave_requests.list_for_student(stu["class_id"], stu["student_id"])
+    return _ok({"items": items, "types": list(leave_requests.LEAVE_TYPES)})
 
 
 # ---------------------------------------------------------------- 待办
@@ -239,7 +252,7 @@ async def _todo_action(request: Request, todo_id: str, action: str):
         return err
     try:
         return _ok(portal.todo_action(stu["class_id"], stu["student_id"], todo_id, action))
-    except portal.PortalError as exc:
+    except (portal.PortalError, family_share.FamilyShareError) as exc:
         return _portal_error(exc)
 
 
@@ -260,7 +273,7 @@ async def student_plan_add_goal(request: Request):
     try:
         body = await _json_body(request)
         return _ok(portal.add_goal(stu["class_id"], stu["student_id"], body.get("text")))
-    except portal.PortalError as exc:
+    except (portal.PortalError, family_share.FamilyShareError) as exc:
         return _portal_error(exc)
 
 
@@ -272,7 +285,7 @@ async def student_plan_delete_goal(request: Request, goal_id: str):
     try:
         portal.delete_goal(stu["class_id"], stu["student_id"], goal_id)
         return _ok({"deleted": True})
-    except portal.PortalError as exc:
+    except (portal.PortalError, family_share.FamilyShareError) as exc:
         return _portal_error(exc)
 
 
@@ -285,7 +298,7 @@ async def student_plan_checkin(request: Request):
         body = await _json_body(request)
         return _ok(portal.checkin(stu["class_id"], stu["student_id"],
                                   body.get("date"), body.get("text")))
-    except portal.PortalError as exc:
+    except (portal.PortalError, family_share.FamilyShareError) as exc:
         return _portal_error(exc)
 
 
@@ -298,6 +311,34 @@ async def student_privacy(request: Request):
     return _ok(portal.privacy(stu))
 
 
+@router.get("/student/privacy/portrait")
+async def student_portrait_privacy(request: Request):
+    """本人测评画像对班主任的授权状态（默认未授权）。"""
+    stu, err = student_auth.student_or_error(request)
+    if err:
+        return err
+    return _ok(portrait.status(stu["student_id"]))
+
+
+@router.post("/student/privacy/portrait")
+async def student_portrait_grant(request: Request):
+    """学生开启 / 关闭班主任查看测评画像。"""
+    stu, err = student_auth.student_or_error(request)
+    if err:
+        return err
+    try:
+        body = await _json_body(request)
+        result = portrait.set_grant(stu["class_id"], stu["student_id"],
+                                    bool(body.get("granted")))
+    except (portrait.PortraitError, family_share.FamilyShareError) as exc:
+        return _portal_error(exc)
+    db.audit({"user_id": stu["student_id"], "post_id": "-", "agent_id": "student",
+              "level": "student"}, "portrait.grant",
+             "ok", stu["student_id"],
+             "测评画像%s向班主任开放" % ("已" if result["granted"] else "已取消"))
+    return _ok(result)
+
+
 @router.post("/student/privacy/binding-code")
 async def student_binding_code(request: Request):
     stu, err = student_auth.student_or_error(request)
@@ -305,7 +346,7 @@ async def student_binding_code(request: Request):
         return err
     try:
         return _ok(portal.create_bind_code(stu))
-    except portal.PortalError as exc:
+    except (portal.PortalError, family_share.FamilyShareError) as exc:
         return _portal_error(exc)
 
 
@@ -317,7 +358,7 @@ async def student_revoke_binding(request: Request, binding_id: str):
     try:
         portal.revoke_binding(stu, binding_id)
         return _ok({"deleted": True})
-    except portal.PortalError as exc:
+    except (portal.PortalError, family_share.FamilyShareError) as exc:
         return _portal_error(exc)
 
 
@@ -340,7 +381,7 @@ async def student_assess_start(request: Request, code: str):
         result = portal.start_assessment(stu["class_id"], stu["student_id"], code)
         return _ok({"assessment_id": result["assessment"]["id"],
                     "answered": result["answered"]})
-    except portal.PortalError as exc:
+    except (portal.PortalError, family_share.FamilyShareError) as exc:
         return _portal_error(exc)
 
 
@@ -353,7 +394,7 @@ async def student_assess_items(request: Request, assessment_id: int):
     try:
         _own_assessment(stu, assessment_id)
         return _ok(portal.assessment_items(assessment_id))
-    except portal.PortalError as exc:
+    except (portal.PortalError, family_share.FamilyShareError) as exc:
         return _portal_error(exc)
 
 
@@ -366,7 +407,7 @@ async def student_assess_answers(request: Request, assessment_id: int):
         _own_assessment(stu, assessment_id)
         body = await _json_body(request)
         return _ok(portal.save_answers(assessment_id, body.get("answers")))
-    except portal.PortalError as exc:
+    except (portal.PortalError, family_share.FamilyShareError) as exc:
         return _portal_error(exc)
 
 
@@ -378,7 +419,7 @@ async def student_assess_submit(request: Request, assessment_id: int):
     try:
         _own_assessment(stu, assessment_id)
         return _ok(portal.submit_assessment(assessment_id))
-    except portal.PortalError as exc:
+    except (portal.PortalError, family_share.FamilyShareError) as exc:
         return _portal_error(exc)
 
 
@@ -397,3 +438,135 @@ async def student_profile_history(request: Request):
     if err:
         return err
     return _ok({"items": portal.profile_history(stu["student_id"])})
+
+
+# ---------------------------------------------------------------- 家长授权（6 位登录码 / 分享）
+@router.post("/student/family/codes")
+async def student_family_code(request: Request):
+    """学生生成家长登录码：明文只回一次，库里只存哈希。"""
+    stu, err = student_auth.student_or_error(request)
+    if err:
+        return err
+    try:
+        body = await _json_body(request)
+        result = portal.issue_family_code(stu, body.get("minutes"), body.get("scopes"))
+        db.audit({"user_id": stu["student_id"], "post_id": "-", "agent_id": "student",
+                  "level": "student"}, "family.code.issue", "ok", result["id"],
+                 "家长登录码（6 位）")
+        return _ok(result)
+    except (portal.PortalError, family_share.FamilyShareError) as exc:
+        return _portal_error(exc)
+
+
+@router.get("/student/family/codes")
+async def student_family_codes(request: Request):
+    stu, err = student_auth.student_or_error(request)
+    if err:
+        return err
+    return _ok(portal.family_codes(stu))
+
+
+@router.delete("/student/family/codes/{code_id}")
+async def student_family_code_revoke(request: Request, code_id: str):
+    stu, err = student_auth.student_or_error(request)
+    if err:
+        return err
+    try:
+        portal.revoke_family_code(stu, code_id)
+        return _ok({"revoked": True})
+    except (portal.PortalError, family_share.FamilyShareError) as exc:
+        return _portal_error(exc)
+
+
+@router.get("/student/family/items")
+async def student_family_items(request: Request):
+    stu, err = student_auth.student_or_error(request)
+    if err:
+        return err
+    return _ok(portal.family_share_items(stu))
+
+
+@router.post("/student/family/items")
+async def student_family_item_add(request: Request):
+    """学生发布自定义分享（任意想分享给家长的内容）。"""
+    stu, err = student_auth.student_or_error(request)
+    if err:
+        return err
+    try:
+        body = await _json_body(request)
+        item = portal.add_family_note(stu, body.get("title"), body.get("content"))
+        return _ok(item)
+    except (portal.PortalError, family_share.FamilyShareError) as exc:
+        return _portal_error(exc)
+
+
+@router.delete("/student/family/items/{item_id}")
+async def student_family_item_delete(request: Request, item_id: str):
+    stu, err = student_auth.student_or_error(request)
+    if err:
+        return err
+    try:
+        portal.delete_family_note(stu, item_id)
+        return _ok({"revoked": True})
+    except (portal.PortalError, family_share.FamilyShareError) as exc:
+        return _portal_error(exc)
+
+
+@router.post("/student/family/items/{item_id}/hide")
+async def student_family_item_hide(request: Request, item_id: str):
+    """学生隐藏 / 恢复班主任分享给自己的条目。"""
+    stu, err = student_auth.student_or_error(request)
+    if err:
+        return err
+    try:
+        body = await _json_body(request)
+        item = portal.hide_family_item(stu, item_id, bool(body.get("hidden", True)))
+        return _ok({"id": item["id"], "status": item["status"]})
+    except (portal.PortalError, family_share.FamilyShareError) as exc:
+        return _portal_error(exc)
+
+
+@router.get("/student/family/visits")
+async def student_family_visits(request: Request):
+    stu, err = student_auth.student_or_error(request)
+    if err:
+        return err
+    return _ok(portal.family_visits(stu))
+
+
+@router.get("/student/family/score-requests")
+async def student_score_requests(request: Request):
+    stu, err = student_auth.student_or_error(request)
+    if err:
+        return err
+    return _ok(portal.score_requests(stu))
+
+
+@router.post("/student/family/score-requests/{request_id}/decide")
+async def student_score_request_decide(request: Request, request_id: str):
+    """学生同意 / 拒绝家长查看成绩；同意后限时授权。"""
+    stu, err = student_auth.student_or_error(request)
+    if err:
+        return err
+    try:
+        body = await _json_body(request)
+        result = portal.decide_score_request(stu, request_id, bool(body.get("approve")),
+                                             body.get("note"))
+        db.audit({"user_id": stu["student_id"], "post_id": "-", "agent_id": "student",
+                  "level": "student"}, "family.score.decide", "ok", request_id,
+                 "学生%s成绩查看申请" % ("同意" if body.get("approve") else "拒绝"))
+        return _ok(result)
+    except (portal.PortalError, family_share.FamilyShareError) as exc:
+        return _portal_error(exc)
+
+
+@router.post("/student/family/score-requests/{request_id}/revoke")
+async def student_score_request_revoke(request: Request, request_id: str):
+    stu, err = student_auth.student_or_error(request)
+    if err:
+        return err
+    try:
+        portal.revoke_score_authorization(stu, request_id)
+        return _ok({"revoked": True})
+    except (portal.PortalError, family_share.FamilyShareError) as exc:
+        return _portal_error(exc)

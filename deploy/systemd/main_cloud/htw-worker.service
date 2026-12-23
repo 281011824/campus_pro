@@ -1,3 +1,4 @@
+# 【历史副本 · 勿再部署】现网为 campus-worker.service（/opt/campus_pro）
 [Unit]
 Description=Head Teacher Workbench Worker (Redis consumer, main cloud)
 After=network-online.target htw-redis.service

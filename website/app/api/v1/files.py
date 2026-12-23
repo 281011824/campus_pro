@@ -6,7 +6,7 @@ import os
 import sqlite3
 import tempfile
 import zipfile
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from urllib.parse import quote
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse, Response
 
 from app.services import deyu_auth, wecom_oauth
 from app.api.v1.head_teacher_workbench import LOGIN_USER_ALIASES
+from tasks.domain.collaboration import leave_sync
 from tasks.domain.growth import (datadomains, growth_archive)
 from tasks.domain.identity import (access, accounts, bindings, classes as class_dict)
 from tasks.shared import db
@@ -21,6 +22,7 @@ from tasks.modules.head_teacher import assistant
 from tasks.modules.supervisor import dorms
 from tasks.modules.head_teacher import (moral_criteria, redpoint, roster, seating)
 from tasks.modules.head_teacher.exports import (seating_excel, seating_pdf)
+from tasks.modules.subject_teacher import classroom
 
 router = APIRouter()
 
@@ -152,7 +154,7 @@ async def moral_records(request: Request):
             return JSONResponse({"code": 400, "error": "日期格式应为 YYYY-MM-DD"}, status_code=400)
         if start_day > end_day:
             return JSONResponse({"code": 400, "error": "开始日期不能晚于结束日期"}, status_code=400)
-    where, args = ["b.class_id=?"], [cid]
+    where, args = ["b.class_id=?", "b.status<>'void'"], [cid]
     if sid:
         where.append("b.student_id=?")
         args.append(sid)
@@ -186,8 +188,12 @@ async def attendance_week(request: Request):
                 (cid, start.isoformat(), end.isoformat()))
     stat = {}
     for r in rows:
+        # 早自习迟到 / 午休后迟到统一归入「迟到」，兼容历史 late
+        key = r["status"]
+        if key in ("late", "late_morning", "late_noon"):
+            key = "late"
         d = stat.setdefault(r["date"], {"present": 0, "absent": 0, "leave": 0, "late": 0})
-        d[r["status"]] = d.get(r["status"], 0) + int(r["n"])
+        d[key] = d.get(key, 0) + int(r["n"])
     days = []
     for i in range(7):
         key = (start + timedelta(days=i)).isoformat()
@@ -204,7 +210,8 @@ async def attendance_week(request: Request):
         "SELECT a.student_id,COALESCE(s.student_no,'') AS student_no,COALESCE(s.name,'') AS name,"
         "a.status FROM dom_attendance a "
         "LEFT JOIN students s ON s.class_id=a.class_id AND s.student_id=a.student_id "
-        "WHERE a.class_id=? AND a.date=? AND a.status!='present' ORDER BY a.student_id",
+        "WHERE a.class_id=? AND a.date=? AND a.status NOT IN "
+        "('present','late','late_morning','late_noon') ORDER BY a.student_id",
         (cid, today.isoformat()))
     leaves = db.q(
         "SELECT l.student_id,COALESCE(s.student_no,'') AS student_no,COALESCE(s.name,'') AS name,"
@@ -221,6 +228,239 @@ async def attendance_week(request: Request):
                 "week_rate": week_rate, "days": days,
                 "today": {"date": today.isoformat(), "absent": [dict(r) for r in absent]},
                 "leaves": [dict(r) for r in leaves]})
+
+
+# ---------------------------------------------------------------- 出勤统计（月 / 学期）
+ATTEND_STATUS = {
+    "present": "正常",
+    "absent": "旷课",
+    "leave": "请假",
+    "late_morning": "早自习迟到",
+    "late_noon": "午休后迟到",
+    "late": "早自习迟到",  # 历史数据兼容
+}
+ATTEND_ALLOWED = ("present", "absent", "leave", "late_morning", "late_noon", "late")
+
+
+def _term_range(today=None):
+    d = today or date.today()
+    if d.month >= 9:
+        return (date(d.year, 9, 1), date(d.year + 1, 1, 31),
+                "%d—%d 学年第一学期" % (d.year, d.year + 1))
+    if d.month == 1:
+        return (date(d.year - 1, 9, 1), date(d.year, 1, 31),
+                "%d—%d 学年第一学期" % (d.year - 1, d.year))
+    return (date(d.year, 2, 1), date(d.year, 8, 31),
+            "%d—%d 学年第二学期" % (d.year - 1, d.year))
+
+
+def _month_range(text=""):
+    raw = str(text or "").strip()
+    try:
+        y, m = raw.split("-")
+        y, m = int(y), int(m)
+        if not (1 <= m <= 12 and 2000 <= y <= 2100):
+            raise ValueError
+    except Exception:
+        d = date.today()
+        y, m = d.year, d.month
+    import calendar
+    last = calendar.monthrange(y, m)[1]
+    return date(y, m, 1), date(y, m, last), "%d 年 %d 月" % (y, m)
+
+
+def _attend_key(status):
+    status = str(status or "")
+    if status in ("late", "late_morning"):
+        return "late_morning"
+    if status == "late_noon":
+        return "late_noon"
+    if status in ("absent", "leave", "present"):
+        return status
+    return "other"
+
+
+@router.get("/attendance/overview")
+async def attendance_overview(request: Request):
+    """出勤统计（按月 / 按学期）：三类问题、班级趋势、学生排行、异常明细。"""
+    user = _user(request)
+    if not user:
+        return _unauthorized()
+    cid = _class_id(request)
+    denied = _guard_class(user, cid)
+    if denied:
+        return denied
+    period = (request.query_params.get("period") or "month").strip()
+    if period == "term":
+        start, end, label = _term_range()
+    else:
+        period = "month"
+        start, end, label = _month_range(request.query_params.get("month"))
+
+    rows = db.q(
+        "SELECT date,status,COUNT(*) AS n FROM dom_attendance WHERE class_id=? "
+        "AND date BETWEEN ? AND ? GROUP BY date,status",
+        (cid, start.isoformat(), end.isoformat()))
+    by_day = {}
+    for r in rows:
+        key = _attend_key(r["status"])
+        bucket = by_day.setdefault(r["date"], {
+            "present": 0, "absent": 0, "leave": 0, "late_morning": 0,
+            "late_noon": 0, "other": 0})
+        bucket[key] += int(r["n"])
+
+    days = []
+    cursor = start
+    while cursor <= end:
+        key = cursor.isoformat()
+        v = by_day.get(key) or {"present": 0, "absent": 0, "leave": 0,
+                                "late_morning": 0, "late_noon": 0, "other": 0}
+        due = v["present"] + v["absent"] + v["late_morning"] + v["late_noon"]
+        attended = v["present"] + v["late_morning"] + v["late_noon"]
+        days.append({
+            "date": key,
+            "present": v["present"], "absent": v["absent"], "leave": v["leave"],
+            "late_morning": v["late_morning"], "late_noon": v["late_noon"],
+            "rate": round(attended * 100.0 / due, 1) if due else None,
+        })
+        cursor += timedelta(days=1)
+
+    summary = {"present": 0, "absent": 0, "leave": 0, "late_morning": 0,
+               "late_noon": 0, "other": 0}
+    for v in by_day.values():
+        for k in summary:
+            summary[k] += v[k]
+    due = summary["present"] + summary["absent"] + summary["late_morning"] + summary["late_noon"]
+    attended = summary["present"] + summary["late_morning"] + summary["late_noon"]
+    summary["due"] = due
+    summary["attended"] = attended
+    summary["rate"] = round(attended * 100.0 / due, 1) if due else None
+    summary["late_total"] = summary["late_morning"] + summary["late_noon"]
+    summary["issue_total"] = summary["absent"] + summary["late_total"]
+
+    # 学期视图按自然月聚合，避免 180 个点不可读
+    monthly = []
+    if period == "term":
+        buckets = {}
+        for v in days:
+            key = v["date"][:7]
+            b = buckets.setdefault(key, {"key": key, "present": 0, "absent": 0,
+                                         "late_morning": 0, "late_noon": 0,
+                                         "leave": 0, "due": 0})
+            for k in ("present", "absent", "late_morning", "late_noon", "leave"):
+                b[k] += v[k]
+            b["due"] += (v["present"] + v["absent"] + v["late_morning"] + v["late_noon"])
+        now_key = date.today().isoformat()[:7]
+        for key in sorted(buckets):
+            b = buckets[key]
+            # 未来的月份若尚无数据则不展示，避免学期视图出现整月空白
+            if key > now_key and not b["due"]:
+                continue
+            b["label"] = "%d月" % int(key[5:7])
+            b["rate"] = (round((b["present"] + b["late_morning"] + b["late_noon"]) * 100.0
+                               / b["due"], 1) if b["due"] else None)
+            monthly.append(b)
+
+    stu_rows = db.q(
+        # 历史考勤把 6 位学号写入 student_id，需同时按学籍号 / 正式学号关联学生
+        "SELECT a.student_id, "
+        "COALESCE(NULLIF(s.student_no,''), NULLIF(s2.student_no,''), a.student_id) AS student_no, "
+        "COALESCE(NULLIF(s.name,''), NULLIF(s2.name,''), '') AS name, a.status, COUNT(*) AS n "
+        "FROM dom_attendance a "
+        "LEFT JOIN students s ON s.class_id=a.class_id AND s.student_id=a.student_id "
+        "LEFT JOIN students s2 ON s2.class_id=a.class_id AND s2.student_no<>'' "
+        "AND s2.student_no=a.student_id "
+        "WHERE a.class_id=? AND a.date BETWEEN ? AND ? GROUP BY a.student_id,a.status",
+        (cid, start.isoformat(), end.isoformat()))
+    stu = {}
+    for r in stu_rows:
+        key = _attend_key(r["status"])
+        item = stu.setdefault(r["student_id"], {
+            "student_id": r["student_id"], "student_no": r["student_no"],
+            "name": r["name"], "absent": 0, "late_morning": 0, "late_noon": 0,
+            "leave": 0, "present": 0})
+        if key in item:
+            item[key] += int(r["n"])
+    students = [x for x in stu.values()
+                if (x["absent"] + x["late_morning"] + x["late_noon"]) > 0]
+    students.sort(key=lambda x: (-(x["absent"] * 2 + x["late_morning"] + x["late_noon"]),
+                                 x["student_no"], x["student_id"]))
+    for x in students:
+        x["issues"] = x["absent"] + x["late_morning"] + x["late_noon"]
+
+    records = db.q(
+        "SELECT a.date, a.student_id, "
+        "COALESCE(NULLIF(s.student_no,''), NULLIF(s2.student_no,''), a.student_id) AS student_no, "
+        "COALESCE(NULLIF(s.name,''), NULLIF(s2.name,''), '') AS name, "
+        "a.status, a.session_no FROM dom_attendance a "
+        "LEFT JOIN students s ON s.class_id=a.class_id AND s.student_id=a.student_id "
+        "LEFT JOIN students s2 ON s2.class_id=a.class_id AND s2.student_no<>'' "
+        "AND s2.student_no=a.student_id "
+        "WHERE a.class_id=? AND a.date BETWEEN ? AND ? "
+        "AND a.status IN ('absent','late','late_morning','late_noon') "
+        "ORDER BY a.date DESC, a.student_id LIMIT 200",
+        (cid, start.isoformat(), end.isoformat()))
+    record_items = [{
+        "date": r["date"], "student_id": r["student_id"],
+        "student_no": r["student_no"], "name": r["name"],
+        "status": _attend_key(r["status"]),
+        "type_label": ATTEND_STATUS.get(r["status"], "异常"),
+        "session_no": int(r["session_no"] or 0),
+    } for r in records]
+
+    return _ok({
+        "class_id": cid, "period": period, "label": label,
+        "range": {"start": start.isoformat(), "end": end.isoformat()},
+        "summary": summary, "days": days, "monthly": monthly,
+        "students": students[:20], "records": record_items,
+        "leaves": leave_sync.summary_for_class(cid, start, end),
+        "status_options": [
+            {"key": "late_morning", "label": "早自习迟到"},
+            {"key": "late_noon", "label": "午休后迟到"},
+            {"key": "absent", "label": "旷课"},
+        ],
+    })
+
+
+@router.post("/attendance/mark")
+async def attendance_mark(request: Request):
+    """班主任登记一条出勤异常（早自习迟到 / 午休后迟到 / 旷课）。"""
+    user = _user(request)
+    if not user:
+        return _unauthorized()
+    body = await _json_object(request)
+    if not body:
+        return JSONResponse({"code": 400, "error": "请求格式错误"}, status_code=400)
+    cid = _class_id(request, str(body.get("class_id") or ""))
+    denied = _guard_class(user, cid)
+    if denied:
+        return denied
+    status = str(body.get("status") or "").strip()
+    if status not in ("late_morning", "late_noon", "absent"):
+        return JSONResponse({"code": 400, "error": "异常类型不合法"}, status_code=400)
+    sid = str(body.get("student_id") or "").strip()
+    stu = db.q("SELECT 1 FROM students WHERE class_id=? AND student_id=?",
+               (cid, sid), one=True)
+    if not stu:
+        return JSONResponse({"code": 404, "error": "学生不在本班"}, status_code=404)
+    day = str(body.get("date") or "").strip() or date.today().isoformat()
+    try:
+        datetime.strptime(day, "%Y-%m-%d")
+    except ValueError:
+        return JSONResponse({"code": 400, "error": "日期格式应为 YYYY-MM-DD"}, status_code=400)
+    try:
+        session_no = int(body.get("session_no") or 0)
+    except (TypeError, ValueError):
+        session_no = 0
+    db.exec_(
+        "INSERT OR REPLACE INTO dom_attendance"
+        "(ts,class_id,date,student_id,session_no,status,source) VALUES(?,?,?,?,?,?,?)",
+        (db.now(), cid, day, sid, session_no, status, "班主任登记"))
+    db.audit({"user_id": user, "post_id": "", "agent_id": "htw-web"},
+             "attendance.mark", "ok", "%s:%s" % (cid, sid),
+             "%s %s" % (day, ATTEND_STATUS.get(status, status)))
+    return _ok({"student_id": sid, "date": day, "status": status,
+                "type_label": ATTEND_STATUS.get(status, "")})
 
 
 @router.get("/learning/overview")
@@ -251,6 +491,7 @@ async def learning_overview(request: Request):
         "homework": {"rate": round(all_done * 100.0 / all_total, 1) if all_total else None,
                      "low": low, "total": all_total},
         "scores": roster.score_summary(cid),
+        "classroom": classroom.class_summary(cid),
     })
 
 
@@ -396,7 +637,8 @@ async def student_profile(request: Request, student_id: str):
     att = db.q("SELECT status,COUNT(*) AS n FROM dom_attendance WHERE class_id=? AND student_id=? "
                "AND date>=? GROUP BY status", (cid, student_id, start.isoformat()))
     moral = db.q("SELECT event_date,polarity,category,points,status FROM dom_behavior "
-                 "WHERE class_id=? AND student_id=? ORDER BY event_date DESC, ts DESC LIMIT 8",
+                 "WHERE class_id=? AND student_id=? AND status<>'void' "
+                 "ORDER BY event_date DESC, ts DESC LIMIT 8",
                  (cid, student_id))
     return _ok({"student": dict(info),
                 "attendance": {r["status"]: int(r["n"]) for r in att},
@@ -986,12 +1228,24 @@ DEYU_DIRECTIONS = [
 ]
 
 _EVENT_SELECT = (
-    "SELECT b.id,b.ts,b.class_id,b.student_id,COALESCE(s.name,'') AS student_name,"
+    "SELECT b.id,b.ts,b.class_id,b.student_id,COALESCE(s.student_no,s2.student_no,'') AS student_no,"
+    "COALESCE(NULLIF(s.name,''), NULLIF(s2.name,''), '') AS student_name,"
     "b.event_date,b.polarity,b.category,b.points,b.status,b.fact,b.source,"
-    "b.criteria_id,COALESCE(c.name,'') AS criteria_name,b.recorded_by,"
+    "b.criteria_id,COALESCE(c.name,'') AS criteria_name,"
+    # 登记人：优先写入时的 recorded_by，历史巡查记录回落到 confirmed_by；
+    # 再关联账号表补姓名，前端按「账号 + 姓名」展示。
+    "COALESCE(NULLIF(b.recorded_by,''), b.confirmed_by, '') AS recorded_by,"
+    "COALESCE(NULLIF(sa.name,''), NULLIF(ad.name,''), '') AS recorded_by_name,"
     "b.confirmed_by,b.confirmed_at FROM dom_behavior b "
     "LEFT JOIN students s ON s.class_id=b.class_id AND s.student_id=b.student_id "
+    # 少量历史事件把正式学号写进 student_id，按学号再兜底关联一次学生姓名
+    "LEFT JOIN students s2 ON b.student_id<>'' AND s2.student_no<>'' "
+    "AND s2.student_no=b.student_id "
     "LEFT JOIN moral_criteria c ON c.id=b.criteria_id "
+    "LEFT JOIN school_accounts sa "
+    "ON sa.userid=COALESCE(NULLIF(b.recorded_by,''), b.confirmed_by) "
+    "LEFT JOIN admin_accounts ad "
+    "ON ad.userid=COALESCE(NULLIF(b.recorded_by,''), b.confirmed_by) "
 )
 
 
@@ -1300,6 +1554,50 @@ async def deyu_students_delete(request: Request):
     return _ok(result)
 
 
+@router.post("/deyu/students/update")
+async def deyu_student_update(request: Request):
+    """编辑单一学生明细；class_id / student_id 定位原记录，学号与班级保持不变。"""
+    user, denied = deyu_auth.deyu_or_401(request)
+    if denied:
+        return denied
+    body = await _json_object(request)
+    if body is None:
+        return JSONResponse({"code": 400, "error": "请求格式错误"}, status_code=400)
+    cid = str(body.get("class_id") or "").strip()
+    sid = str(body.get("student_id") or "").strip()
+    if not cid:
+        return JSONResponse({"code": 400, "error": "请先选择班级"}, status_code=400)
+    if not sid:
+        return JSONResponse({"code": 400, "error": "学生不存在"}, status_code=400)
+    fields = {
+        "name": body.get("name"),
+        "gender": body.get("gender"),
+        "major": body.get("major"),
+        "grade": body.get("grade"),
+        "dorm": body.get("dorm"),
+        "boarding_type": body.get("boarding_type"),
+        "guardian_name": body.get("guardian_name"),
+        "guardian_relation": body.get("guardian_relation"),
+        "guardian_phone": body.get("guardian_phone"),
+        "bed_no": body.get("bed_no"),
+        "address": body.get("address"),
+        "phone": body.get("phone"),
+        "status": body.get("status"),
+    }
+    try:
+        item = roster.update_student(cid, sid, **fields)
+    except ValueError as exc:
+        return JSONResponse({"code": 400, "error": str(exc)}, status_code=400)
+    db.audit({"user_id": user, "post_id": "", "agent_id": "deyu-web"},
+             "deyu.student.update", "ok", "%s/%s" % (cid, sid), item.get("name") or "")
+    # 编辑可能触碰宿舍/床位/性别，同步刷新班主任端寝室表（幂等）
+    try:
+        seating.rebuild_dorm_from_roster(cid, force=True)
+    except Exception:
+        pass
+    return _ok(item)
+
+
 @router.post("/deyu/students/numbering/preview")
 async def deyu_numbering_preview(request: Request):
     """学号编排预览：仅计算，不落库。"""
@@ -1346,6 +1644,18 @@ async def deyu_dorms_list(request: Request):
     return _ok(dorms.list_for_assignment())
 
 
+@router.get("/deyu/dorms/students")
+async def deyu_dorms_students(request: Request):
+    """某寝室已入住学生（未选中班级时的寝室详情使用）。"""
+    user, denied = deyu_auth.deyu_or_401(request)
+    if denied:
+        return denied
+    room_no = str(request.query_params.get("room_no") or "").strip()
+    if not room_no:
+        return JSONResponse({"code": 400, "error": "缺少寝室房号"}, status_code=400)
+    return _ok({"room_no": room_no, "items": dorms.students_in_room(room_no)})
+
+
 @router.post("/deyu/dorms/assign")
 async def deyu_dorms_assign(request: Request):
     """批量分配寝室：性别、余量校验，失败整单不写入。"""
@@ -1382,6 +1692,32 @@ async def deyu_dorms_unassign(request: Request):
     db.audit({"user_id": user, "post_id": "", "agent_id": "deyu-web"},
              "deyu.dorms.unassign", "ok", "", "移出 %d 人" % result["cleared"])
     return _ok(result)
+
+
+@router.post("/deyu/dorms/ensure")
+async def deyu_dorms_ensure(request: Request):
+    """按房号确保寝室已登记于字典表（楼栋规则补建），返回寝室记录。
+
+    政教处楼层剖面按固定物理规则（3/4/5/6 号楼、1 层 27 间、2-6 层
+    28 间）渲染寝室，与 dorms 字典可能不完全一致；分配前先补登记。
+    幂等：已登记则返回现记录，不重复建。
+    """
+    user, denied = deyu_auth.deyu_or_401(request)
+    if denied:
+        return denied
+    body = await _json_object(request)
+    if body is None:
+        return JSONResponse({"code": 400, "error": "请求格式错误"}, status_code=400)
+    try:
+        cap = 6
+        try:
+            cap = int(body.get("capacity") or 6)
+        except (TypeError, ValueError):
+            cap = 6
+        rec = dorms.ensure_room(str(body.get("room_no") or ""), capacity=cap)
+    except ValueError as exc:
+        return JSONResponse({"code": 400, "error": str(exc)}, status_code=400)
+    return _ok(rec)
 
 
 @router.post("/deyu/moral/register")
@@ -1438,7 +1774,7 @@ async def deyu_moral_records(request: Request):
     status = request.query_params.get("status", "").strip()
     start = request.query_params.get("start", "").strip()
     end = request.query_params.get("end", "").strip()
-    if status and status not in ("pending", "confirmed", "void"):
+    if status and status not in ("pending", "confirmed", "void", "active"):
         return JSONResponse({"code": 400, "error": "状态不合法"}, status_code=400)
     if bool(start) != bool(end):
         return JSONResponse({"code": 400, "error": "开始日期和结束日期必须同时提供"},
@@ -1461,7 +1797,10 @@ async def deyu_moral_records(request: Request):
     if cid:
         where.append("b.class_id=?")
         args.append(cid)
-    if status:
+    if status == "active":
+        # 最近登记默认排除已作废：作废记录只进独立「已作废」列表
+        where.append("b.status<>'void'")
+    elif status:
         where.append("b.status=?")
         args.append(status)
     if start:
@@ -1477,7 +1816,7 @@ async def deyu_moral_records(request: Request):
 
 @router.post("/deyu/moral/review")
 async def deyu_moral_review(request: Request):
-    """政教处复核：确认（pending→confirmed）或作废（pending/confirmed→void）。"""
+    """政教处复核：确认、作废、恢复或删除德育事件（删除同步清理巡查镜像）。"""
     user, denied = deyu_auth.deyu_or_401(request)
     if denied:
         return denied
@@ -1488,8 +1827,9 @@ async def deyu_moral_review(request: Request):
     action = str(body.get("action") or "").strip()
     if not event_id:
         return JSONResponse({"code": 400, "error": "缺少事件 id"}, status_code=400)
-    if action not in ("confirm", "void"):
-        return JSONResponse({"code": 400, "error": "操作只能为 confirm 或 void"},
+    if action not in ("confirm", "void", "restore", "delete"):
+        return JSONResponse({"code": 400,
+                             "error": "操作只能为 confirm、void、restore 或 delete"},
                             status_code=400)
     row = db.q("SELECT * FROM dom_behavior WHERE id=?", (event_id,), one=True)
     if not row:
@@ -1501,6 +1841,43 @@ async def deyu_moral_review(request: Request):
                                 status_code=400)
         db.exec_("UPDATE dom_behavior SET status='confirmed',confirmed_by=?,confirmed_at=? "
                  "WHERE id=?", (user, now, event_id))
+    elif action == "restore":
+        if row["status"] != "void":
+            return JSONResponse({"code": 400, "error": "该记录未作废，无需恢复"},
+                                status_code=400)
+        mirror = db.q("SELECT id FROM inspection_records WHERE moral_event_id=? LIMIT 1",
+                      (event_id,), one=True)
+        if mirror:
+            # 教官 / 寝管镜像事件原本即时生效：恢复为已确认，并同步巡查台账
+            db.exec_many([
+                ("UPDATE dom_behavior SET status='confirmed',"
+                 "confirmed_by=COALESCE(confirmed_by,?),"
+                 "confirmed_at=COALESCE(confirmed_at,?) WHERE id=?",
+                 (user, now, event_id)),
+                ("UPDATE inspection_records SET status='effective',voided_by='',"
+                 "voided_at=NULL,void_reason='' WHERE id=?",
+                 (mirror["id"],)),
+            ])
+        else:
+            # 政教处登记事件回到待确认，需班主任重新确认后才计分
+            db.exec_("UPDATE dom_behavior SET status='pending',"
+                     "confirmed_by=NULL,confirmed_at=NULL WHERE id=?", (event_id,))
+    elif action == "delete":
+        # 物理删除德育记录；若来自教官寝管巡查，同步删除镜像台账，避免悬挂引用
+        mirror = db.q("SELECT id FROM inspection_records WHERE moral_event_id=? LIMIT 1",
+                      (event_id,), one=True)
+        stmts = []
+        if mirror:
+            stmts.append(("DELETE FROM inspection_records WHERE id=?", (mirror["id"],)))
+        stmts.append(("DELETE FROM dom_behavior WHERE id=?", (event_id,)))
+        db.exec_many(stmts)
+        try:
+            db.audit({"user_id": user, "post_id": "", "agent_id": "deyu-web"},
+                     "deyu.moral.delete", "ok", event_id,
+                     "%s/%s/%s" % (row["class_id"], row["student_id"], row["fact"] or ""))
+        except Exception:
+            pass
+        return _ok({"deleted": event_id, "action": action})
     else:
         if row["status"] not in ("pending", "confirmed"):
             return JSONResponse({"code": 400, "error": "该事件已作废"}, status_code=400)
@@ -1508,6 +1885,14 @@ async def deyu_moral_review(request: Request):
                  "confirmed_by=COALESCE(confirmed_by,?),"
                  "confirmed_at=COALESCE(confirmed_at,?) WHERE id=?",
                  (user, now, event_id))
+        # 巡查镜像事件同步作废，避免教官 / 寝管台账仍显示有效
+        try:
+            db.exec_("UPDATE inspection_records SET status='void',voided_by=?,voided_at=?,"
+                     "void_reason=COALESCE(NULLIF(void_reason,''),'政教处作废') "
+                     "WHERE moral_event_id=? AND status='effective'",
+                     (user, now, event_id))
+        except Exception:
+            pass
     try:
         db.audit({"user_id": user, "post_id": "", "agent_id": "deyu-web"},
                  "deyu.moral.review", "ok", event_id, action)

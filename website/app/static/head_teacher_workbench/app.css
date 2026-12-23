@@ -77,6 +77,13 @@ button,input,select{font-family:inherit}
 .badge.ok{background:var(--ok-bg);color:var(--ok)}
 .badge.warn{background:var(--warn-bg);color:var(--warn)}
 .badge.danger{background:var(--danger-bg);color:var(--danger)}
+
+/* ---------- 每日归寝简报 ---------- */
+.dorm-brief-summary{font-size:13px;color:var(--sub);padding:10px 12px;background:var(--soft,#F7F4EE);border-radius:8px;margin-bottom:10px}
+.dorm-brief-summary b{color:var(--danger)}
+.dorm-brief-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.dorm-brief-table th,.dorm-brief-table td{border-bottom:1px solid var(--line,#EAE4D8);padding:7px 10px;text-align:left}
+.dorm-brief-table th{color:var(--muted);font-weight:600;background:var(--soft,#FAF8F3)}
 .grid-2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}
 
 /* ---------- KPI ---------- */
@@ -362,6 +369,21 @@ input[type=search]:focus,select:focus{border-color:var(--gold)}
 .gdot.lv-none{background:#F1ECE4;color:#B7AC9B}
 .ga-flag{font-style:normal;font-size:9.5px;color:#8A5A12;background:#FBF1DC;border:1px solid #EBD6A8;
   border-radius:999px;padding:0 6px;line-height:1.5;flex:none}
+.ga-tags{display:flex;flex-wrap:wrap;gap:3px;margin-top:2px}
+.ga-behavior{font-style:normal;font-size:9.5px;color:#9B2C1F;background:#FBEAE6;
+  border:1px solid #EFC9C1;border-radius:999px;padding:0 6px;line-height:1.5}
+.ga-beh-num{color:#9B2C1F;font-weight:600}
+.ga-beh-list{display:flex;flex-direction:column}
+.ga-beh{display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line-soft)}
+.ga-beh:last-child{border-bottom:0}
+.ga-beh-date{flex:0 0 50px;font-size:10.5px;color:var(--muted);padding-top:1px}
+.ga-beh-main{min-width:0;flex:1}
+.ga-beh-main b{display:block;font-size:11.5px;color:var(--ink);line-height:1.4}
+.ga-beh-main em{display:block;font-style:normal;font-size:10px;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ga-beh-pts{flex:none;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.ga-beh-pts.neg{color:var(--danger)}
+.ga-beh-pts.pos{color:var(--ok)}
 .ga-detail{padding:16px 20px 18px;min-width:0;min-height:0;height:100%;overflow:auto}
 .ga-hero{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-bottom:14px;
   border-bottom:1px dashed var(--line-soft);margin-bottom:14px}
@@ -416,6 +438,11 @@ input[type=search]:focus,select:focus{border-color:var(--gold)}
 .ga-sum b{display:block;font-size:18px;color:var(--red);line-height:1.2}
 .ga-sum span{font-size:10.5px;color:var(--sub)}
 .ga-note{font-size:11px;color:var(--muted);margin:6px 0 0;line-height:1.65}
+.ga-pf{display:flex;flex-direction:column;gap:7px;margin-top:8px}
+.ga-pf-row{display:grid;grid-template-columns:76px 1fr 30px;align-items:center;gap:8px;font-size:12px}
+.ga-pf-row span{color:var(--muted)}
+.ga-pf-row .bar{margin:0;height:5px;min-width:0}
+.ga-pf-row b{font-size:12px;text-align:right;color:var(--ink)}
 .ga-side{display:grid;gap:12px;align-content:start}
 .ga-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
 .ga-term{max-width:96px;padding:4px 7px;font-size:11.5px}
@@ -690,3 +717,61 @@ input[type=search]:focus,select:focus{border-color:var(--gold)}
 
 @media (max-width:900px){.alert-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.alert-row{grid-template-columns:1fr}}
+
+/* ============ 课堂天地（课程表只读视图） ============ */
+.tt-hero{display:flex;justify-content:space-between;align-items:flex-end;
+  background:linear-gradient(135deg,#1e2a3a 0%,#2d4a6a 100%);color:#fff;
+  padding:28px 32px;border-radius:12px;margin-bottom:20px;gap:24px;flex-wrap:wrap}
+.tt-hero-text .tt-kicker{font-size:11px;letter-spacing:3px;color:rgba(255,255,255,0.6);margin-bottom:6px}
+.tt-hero-text h2{margin:0 0 8px;font-size:22px;font-weight:600}
+.tt-hero-text p{margin:0;color:rgba(255,255,255,0.7);font-size:13px}
+.tt-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tt-controls .btn{padding:8px 16px;border-radius:6px;border:none;cursor:pointer;font-size:13px;
+  background:rgba(255,255,255,0.12);color:#fff;transition:background .15s}
+.tt-controls .btn:hover{background:rgba(255,255,255,0.22)}
+.tt-controls .btn.primary{background:var(--gold);color:#1e1c19;font-weight:600}
+.tt-controls .btn.primary:hover{background:#e0c560}
+.tt-term{background:rgba(255,255,255,0.15);padding:6px 14px;border-radius:20px;font-size:12px;
+  font-weight:500;margin-right:8px}
+
+.tt-grid-wrap{overflow-x:auto;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,0.06);
+  border:1px solid var(--line)}
+.tt-grid{display:grid;min-width:780px}
+.tt-grid .tt-cell{border:1px solid var(--line);padding:8px 6px;min-height:58px;
+  display:flex;flex-direction:column;justify-content:center;text-align:center;font-size:12.5px;
+  transition:background .12s}
+.tt-grid .tt-cell.empty{background:#faf8f4;color:#c8c2b4}
+.tt-grid .tt-cell.head{background:#f4f1ea;font-weight:600;color:var(--ink);
+  border-bottom:2px solid var(--gold);font-size:13px;padding:10px 6px}
+.tt-grid .tt-cell.time{background:#f8f6f1;color:var(--sub);font-size:11px;min-height:auto}
+.tt-grid .tt-cell.period-label{background:#f4f1ea;font-weight:600;color:var(--ink);
+  font-size:12px;min-height:auto}
+.tt-grid .tt-cell.cat-label{background:#ede9df;font-weight:600;color:var(--red);
+  font-size:13px;letter-spacing:2px;align-items:center}
+.tt-grid .tt-course{font-weight:600;color:var(--ink);line-height:1.3;margin-bottom:2px}
+.tt-grid .tt-teacher{color:var(--sub);font-size:11px;line-height:1.2}
+.tt-grid .tt-cell:not(.empty):not(.head):hover{background:#f8f6f1}
+
+/* 上午/下午/晚上分类列合并 */
+.tt-grid .span-morning{grid-row:span 5}
+.tt-grid .span-afternoon{grid-row:span 4}
+.tt-grid .span-evening{grid-row:span 3}
+
+/* 节次时间行 */
+.tt-period-row .tt-cell{min-height:32px;padding:4px 6px}
+
+.tt-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.tt-kpi{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px 16px;
+  text-align:center}
+.tt-kpi .k{font-size:11px;color:var(--sub);margin-bottom:4px}
+.tt-kpi .v{font-size:22px;font-weight:600;color:var(--ink)}
+.tt-kpi .s{font-size:11px;color:var(--muted);margin-top:2px}
+
+.tt-note{margin-top:14px;padding:10px 16px;background:var(--warn-bg);border-radius:6px;
+  color:var(--warn);font-size:12px;border-left:3px solid var(--warn)}
+
+@media (max-width:900px){
+  .tt-hero{padding:20px;flex-direction:column;align-items:flex-start}
+  .tt-controls{width:100%;justify-content:flex-start}
+  .tt-kpis{grid-template-columns:repeat(2,1fr)}
+}

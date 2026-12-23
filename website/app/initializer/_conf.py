@@ -50,6 +50,8 @@ class Config(ConfModel):
     WECOM_SECRET: str = ""
     WECOM_OAUTH_REDIRECT_URI: str = ""
     AUTH_COOKIE_SECRET: str = ""
+    # # 安防系统归寝简报自动对接接口密钥（X-Api-Key），留空则 push 接口返回 503
+    DORM_BRIEF_API_KEY: str = ""
 
 
 def init_config() -> Config:

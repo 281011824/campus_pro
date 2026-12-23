@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#4A0C0C">
 <title>校园巡查 · 京山市中等职业技术学校</title>
-<link rel="stylesheet" href="/static/inspector/app.css?v=20261124b">
+<link rel="stylesheet" href="/static/inspector/app.css?v=20261130a">
 </head>
 <body>
 
@@ -24,107 +24,157 @@
 
   <div class="alert" id="denied" hidden>当前账号无权使用巡查记录模块，请联系政教处或管理员。</div>
 
-  <!-- 今日概览 -->
-  <section class="overview" aria-label="今日概览">
-    <div class="ov-main">
-      <div class="ov-item">
-        <span class="ov-k">今日记录</span>
-        <b class="ov-v" id="sumCount">—</b>
-        <span class="ov-u">条</span>
-      </div>
-      <div class="ov-item">
-        <span class="ov-k">今日净分</span>
-        <b class="ov-v" id="sumPoints">—</b>
-      </div>
-    </div>
-    <p class="ov-sub" id="sumSub">违纪 — · 仪容 — · 卫生 —</p>
-  </section>
+  <!-- 四步向导指示 -->
+  <ol class="steps" id="steps" aria-label="记录步骤">
+    <li class="step on" data-step="1"><span class="st-no">壹</span><span class="st-tx">选日期</span></li>
+    <li class="step" data-step="2"><span class="st-no">贰</span><span class="st-tx">选对象</span></li>
+    <li class="step" data-step="3"><span class="st-no">叁</span><span class="st-tx">选事项</span></li>
+    <li class="step" data-step="4"><span class="st-no">肆</span><span class="st-tx">提交</span></li>
+  </ol>
 
   <div class="cols">
 
-    <!-- 左：记录区 -->
+    <!-- 左：记录向导 -->
     <div class="col-main">
 
-      <section class="panel">
-        <div class="panel-head"><h2>学生</h2><span class="tag">按姓名或学号</span></div>
-        <input type="search" id="q" class="search-input" placeholder="输入学生姓名或学号"
-               autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-        <div class="results" id="searchResults" hidden></div>
-        <p class="hint" id="searchHint">搜索并选中学生后可记录违纪与仪容；不选学生也可记录卫生。</p>
+      <!-- ① 日期 -->
+      <section class="panel step-blk" data-stepblk="1">
+        <div class="panel-head">
+          <h2><span class="hl-no">壹</span>巡查日期</h2>
+          <span class="tag" id="dateChip">今天</span>
+        </div>
+        <div class="date-row">
+          <button type="button" class="db-nav" id="datePrev" aria-label="前一天">‹</button>
+          <input type="date" id="recordDate" class="db-input" aria-label="选择巡查日期">
+          <button type="button" class="db-nav" id="dateNext" aria-label="后一天">›</button>
+          <button type="button" class="btn ghost sm" id="dateToday">回到今天</button>
+        </div>
+        <p class="hint" id="dateHint">记录将计入所选日期；当日记录可由本人撤回。</p>
       </section>
 
-      <div class="picked" id="picked" hidden>
-        <div class="picked-info">
-          <span class="picked-k">正在记录</span>
-          <div class="picked-body">
-            <b id="pickedName"></b><span id="pickedMeta" class="picked-meta"></span>
+      <!-- ② 对象 -->
+      <section class="panel step-blk" data-stepblk="2">
+        <div class="panel-head">
+          <h2><span class="hl-no">贰</span>巡查对象</h2>
+          <span class="tag" id="targetTag">学生</span>
+        </div>
+
+        <div class="seg" id="targetMode" role="tablist" aria-label="巡查对象类型">
+          <button type="button" class="seg-btn on" role="tab" data-act="mode" data-mode="student">学生</button>
+          <button type="button" class="seg-btn" role="tab" data-act="mode" data-mode="class">班级</button>
+          <button type="button" class="seg-btn" role="tab" data-act="mode" data-mode="dorm">寝室</button>
+        </div>
+
+        <div id="studentBox">
+          <div class="search-wrap">
+            <input type="search" id="q" class="search-input"
+                   placeholder="输入学生姓名或学号，实时联想"
+                   autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+            <span class="search-mark" aria-hidden="true">⌕</span>
+          </div>
+          <div class="results" id="searchResults" hidden></div>
+          <p class="hint" id="searchHint">支持姓名 / 学号模糊匹配，同名学生全部列出，点选其一。</p>
+        </div>
+
+        <div id="classBox" class="hidden">
+          <label class="field-label" for="classSelect">选择班级</label>
+          <select id="classSelect"><option value="">加载中…</option></select>
+        </div>
+
+        <div id="dormBox" class="hidden">
+          <label class="field-label" for="dormInput">寝室号（输入查找，如 3105）</label>
+          <div class="dorm-picker">
+            <input id="dormInput" class="san-input" type="text" inputmode="numeric"
+                   autocomplete="off" placeholder="输入寝室号">
+            <div class="suggest" id="dormSuggest" hidden></div>
+          </div>
+          <p class="field-hint" id="dormHint" hidden></p>
+        </div>
+
+        <div class="picked" id="picked" hidden>
+          <div class="picked-info">
+            <span class="picked-k">当前对象</span>
+            <div class="picked-body">
+              <b id="pickedName"></b><span id="pickedMeta" class="picked-meta"></span>
+            </div>
+          </div>
+          <div class="picked-ops">
+            <button type="button" class="btn ghost sm" data-act="change-student">更换</button>
+            <button type="button" class="btn ghost sm" data-act="clear-student">清除</button>
           </div>
         </div>
-        <div class="picked-ops">
-          <button type="button" class="btn ghost sm" data-act="change-student">更换</button>
-          <button type="button" class="btn ghost sm" data-act="clear-student">清除</button>
+      </section>
+
+      <!-- ③ 事项 -->
+      <section class="panel step-blk" data-stepblk="3">
+        <div class="panel-head">
+          <h2><span class="hl-no">叁</span>巡查事项</h2>
+          <span class="tag" id="itemTag">可多选</span>
         </div>
+
+        <div class="item-group" id="violationGroup">
+          <div class="ig-head"><span>违纪违规</span><em>每项 -1 分</em></div>
+          <div class="item-grid" id="violationItems"><p class="loading">加载中…</p></div>
+        </div>
+
+        <div class="item-group" id="appearanceGroup">
+          <div class="ig-head"><span>仪容仪表</span><em>每项 -1 分</em></div>
+          <div class="item-grid" id="appearanceItems"><p class="loading">加载中…</p></div>
+        </div>
+
+        <div class="item-group hidden" id="sanGroup">
+          <div class="ig-head"><span id="sanGroupTitle">卫生检查</span><em>单选</em></div>
+          <div class="item-grid" id="sanItems"></div>
+        </div>
+
+        <div class="note-box">
+          <button type="button" class="note-toggle" id="noteToggle" data-act="toggle-note">添加备注（可选）</button>
+          <div class="note-field" id="noteField" hidden>
+            <input type="text" id="noteInput" maxlength="100" placeholder="备注，最多 100 字">
+          </div>
+        </div>
+
+        <p class="hint" id="itemHint">请先选择巡查对象。</p>
+      </section>
+
+      <!-- ④ 提交（吸底） -->
+      <div class="submit-bar" id="submitBar">
+        <div class="sb-info">
+          <b id="sbCount">尚未选择事项</b>
+          <span id="sbDetail"></span>
+        </div>
+        <button type="button" class="btn primary lg" id="btnSubmit" disabled>提交记录</button>
       </div>
-
-      <div class="note-box">
-        <button type="button" class="note-toggle" id="noteToggle" data-act="toggle-note">加备注</button>
-        <div class="note-field" id="noteField" hidden>
-          <input type="text" id="noteInput" maxlength="100" placeholder="备注（可选，最多 100 字）">
-        </div>
-      </div>
-
-      <section class="panel">
-        <div class="panel-head">
-          <h2>违纪违规</h2>
-          <span class="tag danger">每项 -1 分</span>
-        </div>
-        <div class="item-grid" id="violationItems"><p class="loading">加载中…</p></div>
-      </section>
-
-      <section class="panel">
-        <div class="panel-head">
-          <h2>仪容仪表</h2>
-          <span class="tag warn">每项 -1 分</span>
-        </div>
-        <div class="item-grid" id="appearanceItems"><p class="loading">加载中…</p></div>
-      </section>
-
-      <section class="panel" id="sanPanel">
-        <div class="panel-head">
-          <h2>卫生检查</h2>
-          <span class="tag ok">班级 / 寝室级</span>
-        </div>
-
-        <div class="seg" id="sanObjects" role="tablist" aria-label="卫生对象">
-          <button type="button" class="seg-btn on" role="tab" data-act="san-object" data-obj="classroom">教室卫生</button>
-          <button type="button" class="seg-btn" role="tab" data-act="san-object" data-obj="dorm">寝室卫生</button>
-          <button type="button" class="seg-btn" role="tab" data-act="san-object" data-obj="area">清洁区</button>
-        </div>
-
-        <label class="field-label" for="sanTarget" id="sanTargetLabel">选择班级</label>
-        <select id="sanTarget"><option value="">加载中…</option></select>
-        <div class="dorm-picker hidden" id="dormPicker">
-          <input id="sanTargetInput" class="san-input" type="text" inputmode="numeric"
-                 autocomplete="off" placeholder="输入寝室号，如 3105">
-          <div class="suggest" id="sanSuggest" hidden></div>
-        </div>
-        <p class="field-hint" id="sanHint" hidden></p>
-
-        <div class="san-actions">
-          <button type="button" class="san-btn good" id="sanGood" data-act="san-submit" data-pts="1" disabled>优 +1</button>
-          <button type="button" class="san-btn bad" id="sanBad" data-act="san-submit" data-pts="-1" disabled>差 -1</button>
-        </div>
-        <p class="hint">先选对象与目标，再点「优」或「差」，点击即记录；无需选中学生。</p>
-      </section>
 
     </div>
 
-    <!-- 右：今日记录 -->
+    <!-- 右：概览与记录 -->
     <div class="col-side">
+
+      <section class="panel ov-card">
+        <div class="ov-main">
+          <div class="ov-item">
+            <span class="ov-k" id="ovDateLabel">今日记录</span>
+            <b class="ov-v" id="sumCount">—</b>
+            <span class="ov-u">条</span>
+          </div>
+          <div class="ov-item">
+            <span class="ov-k" id="ovPointsLabel">今日净分</span>
+            <b class="ov-v" id="sumPoints">—</b>
+          </div>
+        </div>
+        <p class="ov-sub" id="sumSub">违纪 — · 仪容 — · 卫生 —</p>
+      </section>
+
       <section class="panel">
         <div class="panel-head">
-          <h2>今日记录</h2>
+          <h2>巡查记录</h2>
           <span class="tag" id="recCount">— 条</span>
+        </div>
+
+        <div class="seg seg-view" id="viewMode" role="tablist" aria-label="记录视图">
+          <button type="button" class="seg-btn on" role="tab" data-act="view" data-view="day">当日记录</button>
+          <button type="button" class="seg-btn" role="tab" data-act="view" data-view="mine">我的记录</button>
         </div>
 
         <div class="filter-row">
@@ -134,19 +184,21 @@
             <button type="button" class="seg-btn" data-act="cat" data-cat="appearance" title="仪容仪表" aria-label="仪容仪表">仪容</button>
             <button type="button" class="seg-btn" data-act="cat" data-cat="sanitation" title="卫生检查" aria-label="卫生检查">卫生</button>
           </div>
-          <label class="switch" for="mineFilter">
+          <label class="switch" for="mineFilter" id="mineFilterWrap">
             <input type="checkbox" id="mineFilter">
             <span>只看我的</span>
           </label>
         </div>
+        <p class="rec-scope" id="recScope"></p>
 
         <div class="rec-list" id="recList"><p class="loading">加载中…</p></div>
       </section>
+
     </div>
 
   </div>
 
-  <footer class="foot">京山市中等职业技术学校 · 校园巡查记录 · 版本 v1.0 · v20261124a</footer>
+  <footer class="foot">京山市中等职业技术学校 · 校园巡查记录 · 版本 v1.1 · v20261130a</footer>
 
 </main>
 
@@ -154,15 +206,16 @@
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
     <h3 id="confirmTitle">确认操作</h3>
     <p id="confirmText"></p>
+    <ul class="confirm-list" id="confirmList" hidden></ul>
     <div class="modal-foot">
       <button type="button" class="btn ghost" id="confirmCancel">取消</button>
-      <button type="button" class="btn danger" id="confirmOk">确定</button>
+      <button type="button" class="btn primary" id="confirmOk">确定</button>
     </div>
   </div>
 </div>
 
 <div class="toast" id="toast"></div>
 
-<script src="/static/inspector/app.js?v=20261124c"></script>
+<script src="/static/inspector/app.js?v=20261130a"></script>
 </body>
 </html>

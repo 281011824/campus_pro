@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>任课教师工作台 · 京山市中等职业技术学校</title>
+<link rel="stylesheet" href="/static/subject_teacher/app.css?v=20261213tab2">
+<link rel="stylesheet" href="/static/notifications/notif.css?v=20261128n1">
+<script src="/static/subject_teacher/app.js?v=20261213event1" defer></script>
+<script src="/static/notifications/notif.js?v=20261128n1" defer></script>
+</head>
+<body>
+<div class="app">
+
+  <!-- ===== 侧栏 ===== -->
+  <aside class="side">
+    <div class="brand">
+      <span class="seal">任</span>
+      <div class="brand-text">
+        <b>任课教师工作台</b>
+        <small>课表 · 成绩 · 课堂 · 作业</small>
+      </div>
+    </div>
+    <nav class="nav" id="nav">
+      <button type="button" class="on" data-tab="schedule">📅 我的课表</button>
+      <button type="button" data-tab="scores">📊 成绩录入</button>
+      <button type="button" data-tab="events">📝 课堂事件</button>
+      <button type="button" data-tab="homework">📘 作业登记</button>
+      <button type="button" data-tab="recent">🗂 最近上报</button>
+    </nav>
+    <div class="side-foot">
+      <div class="who">
+        <span class="avatar">教</span>
+        <div><b id="teacherName">任课教师</b><small id="teacherSub">仅限本人任教班级</small></div>
+      </div>
+      {% if can_switch_both %}
+      <div class="role-switch" style="margin-top:10px">
+        <a class="side-link" href="/api/head_teacher_workbench?set_view=head"
+           title="你同时拥有班主任角色，点击切换到班主任工作台">
+          👑 切换至 班主任工作台
+        </a>
+      </div>
+      {% endif %}
+      <button type="button" class="logout" id="logout">退出登录</button>
+    </div>
+  </aside>
+
+  <!-- ===== 主区 ===== -->
+  <div class="main">
+    <header class="topbar">
+      <div>
+        <h1>任课教师工作台</h1>
+        <p id="topbarSub">课程安排查询 · 成绩录入 · 课堂事件 · 作业登记</p>
+      </div>
+      <div class="top-right">
+        <span id="notif-bell"></span>
+      </div>
+    </header>
+
+    <!-- 任教绑定（独立于 Tab，始终可见） -->
+    <section class="assign-bar" id="assignBar">
+      <label style="flex:2 1 280px">
+        <span>任教班级 / 科目</span>
+        <select id="assignment"><option value="">加载中…</option></select>
+      </label>
+      <label>
+        <span>考试名称（成绩录入用）</span>
+        <input id="examName" maxlength="40" placeholder="如：2026 秋季期中考试">
+      </label>
+      <label>
+        <span>考试日期</span>
+        <input id="examDate" type="date">
+      </label>
+      <div class="tools">
+        <span class="badge" id="assignBadge">—</span>
+      </div>
+    </section>
+
+    <main class="content">
+
+      {% if no_assignment %}
+      <section class="card" id="noAssignCard">
+        <div class="card-head"><h2>暂无任课安排</h2></div>
+        <div class="card-body">
+          <p style="font-size:12.5px;line-height:1.8;margin:0;color:var(--sub)">
+            当前账号尚未被分配任教班级与科目，因此暂时没有可录入的考试科目。<br>
+            请联系<strong style="color:var(--red)">教务处</strong>在「任课安排」或「课程表排课」中指定你的班级与科目后，刷新本页即可。
+          </p>
+        </div>
+      </section>
+      {% endif %}
+
+      <!-- ===== Tab 容器 ===== -->
+      <div class="tabs">
+
+        <!-- Tab 导航按钮 -->
+        <div class="tabs-nav" role="tablist">
+          <button type="button" class="on" role="tab" aria-selected="true" data-tab="schedule">📅 我的课表</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="scores">📊 成绩录入</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="events">📝 课堂事件</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="homework">📘 作业登记</button>
+          <button type="button" role="tab" aria-selected="false" data-tab="recent">🗂 最近上报</button>
+        </div>
+
+        <div class="tabs-body">
+
+          <!-- ===== Tab 1: 我的课表 ===== -->
+          <div class="tab-pane on" id="pane-schedule" role="tabpanel">
+            <section class="card">
+              <div class="card-head">
+                <h2 id="scheduleTitle">我的周课表</h2>
+                <span class="badge ok" id="scheduleTerm">—</span>
+              </div>
+              <div class="card-body flush">
+                <div id="scheduleBox" class="tt-wrap">
+                  <div class="empty">正在加载课表…</div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- ===== Tab 2: 成绩录入 ===== -->
+          <div class="tab-pane" id="pane-scores" role="tabpanel">
+            <div class="grid-2">
+              <section class="card">
+                <div class="card-head"><h2>学生名单</h2><span class="badge" id="rosterBadge">—</span></div>
+                <div class="card-body flush">
+                  <div class="tools" style="padding:10px 18px;border-bottom:1px solid var(--line-soft)">
+                    <button type="button" class="btn primary" id="loadRoster">载入名单</button>
+                    <button type="button" class="btn" id="saveScores">保存成绩</button>
+                    <span class="tiny" id="saveHint"></span>
+                  </div>
+                  <div id="rosterBox">
+                    <div class="empty">先选择任教班级与科目，再载入学生名单</div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="card">
+                <div class="card-head"><h2>已上传成绩</h2><span class="badge" id="scoreBadge">—</span></div>
+                <div class="card-body flush" id="scoreBox">
+                  <div class="empty">先选择任教班级与科目，再查看已上传成绩</div>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <!-- ===== Tab 3: 课堂事件 ===== -->
+          <div class="tab-pane" id="pane-events" role="tabpanel">
+            <section class="card">
+              <div class="card-head"><h2>课堂事件上报</h2><span class="hint">只记事实，不作定性</span></div>
+              <div class="card-body">
+                <div class="row">
+                  <label>日期
+                    <input id="eventDate" type="date">
+                  </label>
+                  <label>学生
+                    <select id="eventStudent"><option value="">先选择任教班级与科目</option></select>
+                  </label>
+                  <label>事件类型
+                    <select id="eventType"></select>
+                  </label>
+                  <label>备注（可选）
+                    <input id="eventNote" maxlength="200" placeholder="如：上午第二节">
+                  </label>
+                </div>
+                <div class="row" style="margin-top:10px">
+                  <button type="button" class="btn primary" id="saveEvent">提交课堂事件</button>
+                  <span class="tiny" id="eventHint"></span>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- ===== Tab 4: 作业登记 ===== -->
+          <div class="tab-pane" id="pane-homework" role="tabpanel">
+            <section class="card">
+              <div class="card-head"><h2>作业登记</h2><span class="hint">按学生登记；同日期同科目重复保存即覆盖</span></div>
+              <div class="card-body compact">
+                <div class="row">
+                  <label>作业日期
+                    <input id="hwDate" type="date">
+                  </label>
+                  <div style="flex:1 1 auto"></div>
+                  <button type="button" class="btn primary" id="saveHomework">保存作业登记</button>
+                  <span class="tiny" id="hwHint"></span>
+                </div>
+              </div>
+              <div class="flush-table" id="hwBox" style="margin-top:-1px;border-top:1px solid var(--line-soft)">
+                <div class="empty">先选择任教班级与科目，再载入学生名单</div>
+              </div>
+            </section>
+          </div>
+
+          <!-- ===== Tab 5: 最近上报 ===== -->
+          <div class="tab-pane" id="pane-recent" role="tabpanel">
+            <section class="card">
+              <div class="card-head"><h2>课堂事件（近期 20 条）</h2><span class="badge" id="eventBadge">—</span></div>
+              <div class="card-body flush" id="eventBox">
+                <div class="empty">暂无记录</div>
+              </div>
+            </section>
+            <section class="card">
+              <div class="card-head"><h2>作业登记（近期 20 条）</h2></div>
+              <div class="card-body flush" id="hwRecentBox">
+                <div class="empty">暂无记录</div>
+              </div>
+            </section>
+          </div>
+
+        </div><!-- /.tabs-body -->
+      </div><!-- /.tabs -->
+
+      <p class="foot-note">成绩由各科任课教师本人上传；班级排名、年级排名与班级均值不在本系统展示范围。</p>
+    </main>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

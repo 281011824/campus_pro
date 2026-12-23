@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>campus_pro · 系统架构与角色地图</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;600;700;900&amp;family=Noto+Sans+SC:wght@300;400;500;700&amp;display=swap">
+<style>
+:root{
+  --paper:#f4f0e7;
+  --paper-2:#faf7f1;
+  --card:#fffdf8;
+  --ink:#12253a;
+  --ink-2:#22394f;
+  --ink-3:#3d5162;
+  --muted:#6f7a83;
+  --line:#e3d9c7;
+  --line-2:#d8cbb5;
+  --gold:#a98545;
+  --gold-l:#c8a970;
+  --gold-bg:#f1e8d6;
+  --teal:#2c6b62;
+  --teal-bg:#e6efed;
+  --blue:#245179;
+  --blue-bg:#e7eef5;
+  --amber:#a9772f;
+  --amber-bg:#f7ecd9;
+  --green:#2f7d5b;
+  --red:#9f3b32;
+  --shadow:0 1px 2px rgba(18,37,58,.04),0 12px 32px -18px rgba(18,37,58,.25);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;
+  background:var(--paper);
+  color:var(--ink);
+  font-family:'Noto Sans SC',-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;
+  font-size:15px;
+  line-height:1.75;
+  -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+h1,h2,h3,h4{font-family:'Noto Serif SC','Songti SC',serif;font-weight:700;letter-spacing:.01em;margin:0;overflow-wrap:break-word}
+p{overflow-wrap:break-word}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.86em;background:rgba(18,37,58,.055);padding:1px 5px;border-radius:4px;color:var(--ink-2)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+.mono{font-family:'SFMono-Regular',Consolas,Menlo,monospace}
+
+/* ---------- 顶栏 ---------- */
+#progress{position:fixed;top:0;left:0;height:2px;width:0;background:linear-gradient(90deg,var(--gold),var(--gold-l));z-index:60;transition:width .1s linear}
+.topbar{position:sticky;top:0;z-index:50;background:rgba(244,240,231,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.topbar-inner{max-width:1180px;margin:0 auto;padding:0 28px;height:64px;display:flex;align-items:center;justify-content:space-between;gap:24px}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.brand-mark{width:30px;height:30px;border:1px solid var(--gold);color:var(--gold);display:grid;place-items:center;font-family:'Noto Serif SC',serif;font-weight:700;font-size:16px;border-radius:2px;background:rgba(255,255,255,.5);flex:none}
+.brand-txt{display:flex;flex-direction:column;line-height:1.25;min-width:0}
+.brand-txt b{font-family:'SFMono-Regular',Consolas,monospace;font-size:13.5px;letter-spacing:.06em;color:var(--ink);font-weight:600}
+.brand-txt span{font-size:11px;color:var(--muted);letter-spacing:.08em;white-space:nowrap}
+.nav{display:flex;align-items:center;gap:2px;flex-wrap:nowrap;overflow:auto}
+.nav a{position:relative;padding:7px 10px;font-size:12.5px;color:var(--ink-3);white-space:nowrap;border-radius:3px;transition:color .15s,background .15s}
+.nav a:hover{color:var(--ink);background:rgba(169,133,69,.08)}
+.nav a.on{color:var(--ink);font-weight:500}
+.nav a.on::after{content:"";position:absolute;left:10px;right:10px;bottom:1px;height:1.5px;background:var(--gold)}
+
+/* ---------- 首屏 ---------- */
+.hero{position:relative;background:var(--ink);color:#f3efe6;overflow:hidden}
+.hero::before{
+  content:"";position:absolute;inset:0;
+  background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);
+  background-size:52px 52px;
+  mask-image:linear-gradient(180deg,rgba(0,0,0,.9),transparent 88%);
+}
+.hero::after{
+  content:"";position:absolute;right:-160px;top:-220px;width:620px;height:620px;border-radius:50%;
+  background:radial-gradient(circle,rgba(201,171,116,.24),transparent 62%);
+}
+.hero-inner{position:relative;max-width:1180px;margin:0 auto;padding:66px 28px 0;z-index:1}
+.kicker{display:flex;align-items:center;gap:14px;font-size:11.5px;letter-spacing:.22em;color:var(--gold-l);text-transform:uppercase}
+.kicker::before{content:"";width:34px;height:1px;background:var(--gold-l);display:block}
+h1.hero-title{font-size:clamp(38px,5.2vw,66px);line-height:1.18;margin-top:22px;font-weight:700;color:#fbf8f0}
+h1.hero-title em{font-style:normal;color:var(--gold-l);font-weight:400;padding:0 .12em}
+.nw{white-space:nowrap}
+.lede{max-width:800px;margin-top:22px;font-size:15.5px;line-height:1.95;color:rgba(243,239,230,.78);font-weight:300}
+.lede strong{color:#fbf8f0;font-weight:500}
+.hero-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px}
+.hero-tags span{border:1px solid rgba(201,171,116,.42);color:rgba(243,239,230,.8);font-size:11.5px;padding:4px 11px;border-radius:999px;letter-spacing:.04em;background:rgba(255,255,255,.03)}
+.hero-stats{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:rgba(255,255,255,.12);border-top:1px solid rgba(255,255,255,.14);border-bottom:1px solid rgba(255,255,255,.14);margin-top:52px}
+.hstat{background:rgba(18,37,58,.55);padding:22px 26px 22px}
+.hstat .v{font-family:'Noto Serif SC',serif;font-size:34px;color:var(--gold-l);line-height:1.1}
+.hstat .v small{font-size:15px;color:rgba(243,239,230,.75);margin-left:4px;font-family:'Noto Sans SC'}
+.hstat .k{font-size:11.5px;letter-spacing:.12em;color:rgba(243,239,230,.55);margin-top:6px}
+.hero-foot{position:relative;z-index:1;padding:20px 0 30px;font-size:12px;color:rgba(243,239,230,.5);letter-spacing:.03em}
+.hero-foot span{color:var(--gold-l)}
+
+/* ---------- 通用区块 ---------- */
+.sec{padding:74px 0 10px}
+.sec.alt{background:var(--paper-2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.sec-head{display:grid;grid-template-columns:80px 1fr;gap:26px;align-items:start;margin-bottom:36px}
+.sec-num{font-family:'Noto Serif SC',serif;font-size:46px;line-height:.9;color:var(--line-2);font-weight:400;padding-top:4px}
+.sec-head h2{font-size:clamp(25px,2.6vw,33px);line-height:1.3;color:var(--ink)}
+.sec-head p{margin:10px 0 0;color:var(--ink-3);font-size:14px;max-width:820px;line-height:1.9}
+.tag-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:2px 9px;border-radius:999px;border:1px solid transparent;letter-spacing:.03em;white-space:nowrap;line-height:1.7}
+.pill.live{background:var(--teal-bg);color:var(--teal);border-color:rgba(44,107,98,.18)}
+.pill.plan{background:var(--amber-bg);color:var(--amber);border-color:rgba(169,119,47,.2)}
+.pill.soft{background:rgba(18,37,58,.05);color:var(--ink-3);border-color:var(--line)}
+.pill.gold{background:var(--gold-bg);color:#80622e;border-color:rgba(169,133,69,.25)}
+.dot{width:5px;height:5px;border-radius:50%;background:currentColor;display:inline-block}
+
+/* ---------- 一页看懂 ---------- */
+.read-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-bottom:34px}
+.read-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px 24px 22px;position:relative;box-shadow:var(--shadow)}
+.read-card::before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:2px;background:var(--gold-l);border-radius:2px}
+.read-card .idx{font-family:'Noto Serif SC',serif;font-size:11px;letter-spacing:.2em;color:var(--gold);margin-bottom:10px}
+.read-card h3{font-size:19px;margin-bottom:8px}
+.read-card p{margin:0;font-size:13.5px;color:var(--ink-3);line-height:1.85}
+.read-card .line{margin-top:14px;font-size:11.5px;color:var(--muted);border-top:1px dashed var(--line);padding-top:10px;letter-spacing:.03em}
+
+/* ---------- 架构分层 ---------- */
+.arch-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:26px;align-items:start}
+.layers{display:flex;flex-direction:column;gap:8px}
+.layer{display:grid;grid-template-columns:212px minmax(0,1fr);background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.layer-tag{padding:16px 18px;background:linear-gradient(180deg,rgba(18,37,58,.035),rgba(18,37,58,.015));border-right:1px solid var(--line);display:flex;flex-direction:column;gap:3px}
+.layer-tag b{font-family:'Noto Serif SC',serif;font-size:17px;color:var(--ink);font-weight:600;line-height:1.35}
+.layer-tag em{font-style:normal;font-size:10.5px;color:var(--muted);letter-spacing:.05em;line-height:1.5}
+.layer-body{padding:14px 18px;display:flex;flex-wrap:wrap;gap:7px;align-content:center}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;line-height:1.6;padding:4px 10px;border:1px solid var(--line);border-radius:5px;background:var(--paper-2);color:var(--ink-2);white-space:nowrap}
+.chip b{font-weight:600;color:var(--ink)}
+.chip.gold{border-color:rgba(169,133,69,.3);background:var(--gold-bg);color:#7d5f2d}
+.chip.teal{border-color:rgba(44,107,98,.22);background:var(--teal-bg);color:var(--teal)}
+.chip.blue{border-color:rgba(36,81,121,.18);background:var(--blue-bg);color:var(--blue)}
+.layer.biz{grid-template-columns:212px minmax(0,1fr)}
+.biz-body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px}
+.sublayer{display:grid;grid-template-columns:104px minmax(0,1fr);gap:10px;align-items:start;padding:9px 10px;border:1px dashed var(--line-2);border-radius:7px;background:rgba(255,255,255,.5)}
+.sublayer .sl-name{font-family:'SFMono-Regular',Consolas,monospace;font-size:11.5px;color:var(--gold);padding-top:3px;letter-spacing:.03em}
+.sublayer .sl-chips{display:flex;flex-wrap:wrap;gap:6px}
+.dep-note{display:flex;align-items:center;gap:10px;padding:7px 10px 0;font-size:11px;color:var(--muted);letter-spacing:.06em}
+.dep-note::before{content:"";flex:1;height:1px;background:repeating-linear-gradient(90deg,var(--line-2) 0 5px,transparent 5px 10px)}
+.dep-note::after{content:"";flex:1;height:1px;background:repeating-linear-gradient(90deg,var(--line-2) 0 5px,transparent 5px 10px)}
+.aside{position:sticky;top:84px;display:flex;flex-direction:column;gap:14px}
+.aside-card{background:var(--ink);color:rgba(243,239,230,.8);border-radius:12px;padding:22px;box-shadow:var(--shadow)}
+.aside-card h4{font-size:14.5px;color:#fbf8f0;letter-spacing:.04em;margin-bottom:14px;font-weight:600}
+.aside-card dl{margin:0;display:grid;grid-template-columns:76px 1fr;row-gap:9px;font-size:11.5px;line-height:1.65}
+.aside-card dt{color:rgba(201,171,116,.85)}
+.aside-card dd{margin:0;color:rgba(243,239,230,.78)}
+.aside-note{font-size:11.5px;color:var(--muted);line-height:1.8;padding:0 4px}
+.aside-note b{color:var(--ink-2);font-weight:500}
+
+/* ---------- 角色 ---------- */
+.filter-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+.fbtn{border:1px solid var(--line);background:transparent;color:var(--ink-3);font-size:12px;padding:6px 14px;border-radius:999px;cursor:pointer;font-family:inherit;transition:.15s}
+.fbtn:hover{border-color:var(--gold-l);color:var(--ink)}
+.fbtn.on{background:var(--ink);border-color:var(--ink);color:#f6f2e9}
+.filter-hint{font-size:11.5px;color:var(--muted);margin-left:6px}
+.role-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.role-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px;box-shadow:var(--shadow);display:flex;flex-direction:column;transition:transform .18s,box-shadow .18s}
+.role-card:hover{transform:translateY(-2px);box-shadow:0 18px 40px -22px rgba(18,37,58,.35)}
+.role-head{display:flex;align-items:flex-start;gap:12px;margin-bottom:12px}
+.role-ico{width:38px;height:38px;flex:none;display:grid;place-items:center;border:1px solid var(--line-2);border-radius:8px;font-family:'Noto Serif SC',serif;font-size:16px;color:var(--gold);background:var(--paper-2)}
+.role-title{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.role-title h3{font-size:18px;line-height:1.3;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.role-entry{font-size:11.5px;color:var(--muted);font-family:'SFMono-Regular',Consolas,monospace;word-break:break-all}
+.role-dl{margin:4px 0 10px;display:grid;grid-template-columns:48px 1fr;row-gap:6px;font-size:12px;line-height:1.65;color:var(--ink-3)}
+.role-dl dt{color:var(--muted);font-size:11.5px}
+.role-dl dd{margin:0}
+.role-fn{list-style:none;margin:0;padding:12px 0 0;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:6px}
+.role-fn li{font-size:12.5px;line-height:1.7;color:var(--ink-3);display:flex;gap:8px}
+.role-fn li::before{content:"";width:4px;height:4px;border-radius:50%;background:var(--gold-l);flex:none;margin-top:8px}
+.role-mod{margin-top:auto;padding-top:12px;font-size:10.5px;color:var(--muted);letter-spacing:.02em}
+.role-card[data-status="planned"]{background:transparent;border-style:dashed;box-shadow:none}
+
+/* ---------- 模块 ---------- */
+.tab-shell{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
+.tabs{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--line);background:rgba(18,37,58,.025)}
+.tabs button{border:0;background:transparent;font-family:inherit;font-size:12.5px;color:var(--ink-3);padding:14px 18px;cursor:pointer;position:relative;transition:.15s}
+.tabs button:hover{color:var(--ink);background:rgba(169,133,69,.06)}
+.tabs button.on{color:var(--ink);font-weight:500;background:var(--card)}
+.tabs button.on::after{content:"";position:absolute;left:18px;right:18px;bottom:-1px;height:2px;background:var(--gold)}
+.tab-panel{padding:26px 24px 30px}
+.mod-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.mod-card{border:1px solid var(--line);border-radius:9px;padding:18px 18px 16px;background:var(--paper-2);position:relative;transition:.18s}
+.mod-card:hover{border-color:var(--gold-l);background:#fffefb}
+.mod-no{font-family:'Noto Serif SC',serif;font-size:10.5px;letter-spacing:.14em;color:var(--gold);margin-bottom:6px}
+.mod-card h3{font-size:15.5px;margin-bottom:8px;line-height:1.4}
+.mod-card p{margin:0;font-size:12.5px;color:var(--ink-3);line-height:1.75}
+.mod-card .kv{margin-top:10px;font-size:10.5px;color:var(--muted);border-top:1px dashed var(--line);padding-top:8px;line-height:1.7}
+.stack-list{display:flex;flex-direction:column;gap:0;border-top:1px solid var(--line)}
+.stack-row{display:grid;grid-template-columns:190px minmax(0,1fr);gap:18px;padding:15px 4px;border-bottom:1px solid var(--line);align-items:start}
+.stack-row .sr-t{display:flex;flex-direction:column;gap:3px}
+.stack-row .sr-t b{font-size:14px;font-weight:600;color:var(--ink);font-family:'Noto Serif SC',serif}
+.stack-row .sr-t i{font-style:normal;font-size:10.5px;color:var(--muted)}
+.stack-row .sr-d{font-size:12.5px;color:var(--ink-3);line-height:1.8}
+.empty-hint{padding:16px 4px;font-size:12px;color:var(--muted)}
+
+/* ---------- 截图 ---------- */
+.shot-block{margin-top:30px;padding-top:24px;border-top:1px dashed var(--line)}
+.shot-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:14px;flex-wrap:wrap}
+.shot-head h3{font-size:15px;font-family:'Noto Serif SC',serif}
+.shot-head span{font-size:11px;color:var(--muted)}
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.shots figure{margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;box-shadow:var(--shadow)}
+.shots img{width:100%;height:400px;object-fit:cover;object-position:top center}
+.shots figcaption{padding:10px 14px 12px;font-size:11px;color:var(--ink-3);border-top:1px solid var(--line);line-height:1.7}
+.shots figcaption b{display:block;font-size:11.5px;color:var(--ink);font-weight:600;font-family:'Noto Serif SC',serif}
+
+/* ---------- 数据流 ---------- */
+.flow-wrap{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 18px;box-shadow:var(--shadow);overflow-x:auto}
+#flowSvg{display:block;width:100%;min-width:940px;height:auto}
+.lane-label{font:600 12px 'Noto Sans SC',sans-serif;letter-spacing:.14em}
+.lane-note{font:400 11px 'Noto Sans SC',sans-serif;fill:#7d8790}
+.node-title{font:600 14.5px 'Noto Sans SC',sans-serif;fill:#12253a}
+.node-sub{font:400 11px 'Noto Sans SC',sans-serif;fill:#69757f}
+.node-bg{fill:#fdfbf6;stroke:#e2d7c4;stroke-width:1}
+.flow-node:hover .node-bg{stroke:#a98545;fill:#fffefb}
+.flow-legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:16px;padding:0 4px;font-size:11.5px;color:var(--muted)}
+.flow-legend span{display:inline-flex;align-items:center;gap:7px}
+.flow-legend i{width:14px;height:3px;display:inline-block;border-radius:2px}
+.rules-row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:22px}
+.rule{background:var(--paper-2);border:1px solid var(--line);border-radius:9px;padding:16px 18px}
+.rule b{display:block;font-size:12.5px;color:var(--ink);margin-bottom:4px;font-weight:600}
+.rule span{font-size:11.5px;color:var(--ink-3);line-height:1.75}
+
+/* ---------- 智能体 ---------- */
+.agent-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.agent-card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 18px;box-shadow:var(--shadow)}
+.agent-card .a-k{font-family:'SFMono-Regular',Consolas,monospace;font-size:10px;letter-spacing:.12em;color:var(--gold);margin-bottom:8px}
+.agent-card h3{font-size:15px;margin-bottom:7px}
+.agent-card p{margin:0;font-size:12px;color:var(--ink-3);line-height:1.8}
+.chain-box{margin-top:22px;background:var(--ink);border-radius:14px;padding:28px 26px 30px;color:rgba(243,239,230,.82);position:relative;overflow:hidden}
+.chain-box::after{content:"";position:absolute;right:-90px;bottom:-140px;width:380px;height:380px;border-radius:50%;background:radial-gradient(circle,rgba(201,171,116,.18),transparent 65%)}
+.chain-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;position:relative;z-index:1}
+.chain-head h3{font-size:17px;color:#fbf8f0}
+.chain-head span{font-size:11px;color:rgba(243,239,230,.55);letter-spacing:.05em}
+.chain{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-top:22px;position:relative;z-index:1}
+.chain-step{border:1px solid rgba(201,171,116,.32);border-radius:9px;padding:14px 12px;background:rgba(255,255,255,.035);min-height:104px;display:flex;flex-direction:column}
+.chain-step .lv{font-family:'SFMono-Regular',Consolas,monospace;font-size:10px;letter-spacing:.1em;color:var(--gold-l);margin-bottom:6px}
+.chain-step b{font-size:12.5px;color:#fbf8f0;font-weight:500;line-height:1.5}
+.chain-step span{font-size:10px;color:rgba(243,239,230,.5);margin-top:auto;line-height:1.6}
+.chain-arrows{display:flex;justify-content:space-between;gap:18px;margin-top:16px;font-size:11px;position:relative;z-index:1;flex-wrap:wrap}
+.chain-arrows span{color:rgba(243,239,230,.62)}
+.chain-arrows span b{color:var(--gold-l);font-weight:500}
+.chain-side{margin-top:14px;font-size:10.5px;color:rgba(243,239,230,.45);line-height:1.8;position:relative;z-index:1}
+.loop{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 20px;box-shadow:var(--shadow)}
+.loop-title{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.loop-title h3{font-size:15px}
+.loop-title span{font-size:11px;color:var(--muted)}
+.loop-steps{display:flex;align-items:stretch;gap:0;flex-wrap:wrap}
+.loop-step{flex:1;min-width:132px;border:1px solid var(--line);background:var(--paper-2);padding:14px 12px;position:relative}
+.loop-step:first-child{border-radius:8px 0 0 8px}
+.loop-step:last-child{border-radius:0 8px 8px 0}
+.loop-step + .loop-step{border-left:0}
+.loop-step .n{font-family:'SFMono-Regular',Consolas,monospace;font-size:10px;color:var(--gold);letter-spacing:.1em}
+.loop-step b{display:block;font-size:12.5px;margin-top:4px;font-weight:600;color:var(--ink);line-height:1.5}
+.loop-step span{font-size:10.5px;color:var(--muted);line-height:1.65;display:block;margin-top:3px}
+.guard-list{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:18px}
+.guard{display:flex;gap:10px;background:var(--paper-2);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.guard .g-k{font-family:'Noto Serif SC',serif;color:var(--gold);font-size:14px;line-height:1.2;flex:none}
+.guard div{font-size:11.5px;color:var(--ink-3);line-height:1.7}
+.guard div b{color:var(--ink);font-weight:600}
+
+/* ---------- 操作动线 ---------- */
+.howto .tabs{background:rgba(18,37,58,.03)}
+.howto-body{padding:26px 24px 30px}
+.steps{display:flex;flex-direction:column;gap:0}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr) 220px;gap:16px;padding:16px 0;border-bottom:1px dashed var(--line);align-items:start}
+.step:last-child{border-bottom:0}
+.step .s-no{width:30px;height:30px;border-radius:50%;border:1px solid var(--gold-l);color:var(--gold);display:grid;place-items:center;font-family:'Noto Serif SC',serif;font-size:12px;background:var(--gold-bg)}
+.step .s-main b{display:block;font-size:13.5px;color:var(--ink);font-weight:600;margin-bottom:2px}
+.step .s-main span{font-size:12.5px;color:var(--ink-3);line-height:1.75}
+.step .s-path{font-family:'SFMono-Regular',Consolas,monospace;font-size:10.5px;color:var(--muted);text-align:right;word-break:break-all;line-height:1.7}
+.howto-note{margin-top:16px;font-size:11.5px;color:var(--muted);line-height:1.8;padding-left:12px;border-left:2px solid var(--gold-l)}
+
+/* ---------- 表与红线 ---------- */
+.data-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:24px;align-items:start}
+.tbl-wrap{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
+table.data{width:100%;border-collapse:collapse;font-size:12px}
+table.data th{background:rgba(18,37,58,.04);font-size:10.5px;letter-spacing:.1em;color:var(--muted);text-align:left;padding:11px 16px;font-weight:500;border-bottom:1px solid var(--line)}
+table.data td{padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.7;color:var(--ink-3)}
+table.data tr:last-child td{border-bottom:0}
+table.data td:first-child{font-family:'Noto Serif SC',serif;color:var(--ink);font-size:12.5px;white-space:nowrap;width:112px}
+table.data td code{font-size:10.5px;line-height:1.9}
+.redlines{display:flex;flex-direction:column;gap:10px}
+.redline{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:15px 16px;display:flex;gap:12px;box-shadow:var(--shadow)}
+.redline .rl-no{font-family:'Noto Serif SC',serif;font-size:18px;color:var(--line-2);line-height:1.2;flex:none;width:20px}
+.redline div b{display:block;font-size:12.5px;color:var(--ink);margin-bottom:2px}
+.redline div span{font-size:11.5px;color:var(--ink-3);line-height:1.75}
+.redline-note{font-size:11px;color:var(--muted);line-height:1.8;padding:2px 4px}
+
+/* ---------- 运维拓扑 ---------- */
+.ops-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:24px;align-items:start}
+.topo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px 24px;box-shadow:var(--shadow)}
+.topo-row{display:flex;align-items:stretch;gap:12px;flex-wrap:wrap}
+.topo-box{flex:1;min-width:150px;border:1px solid var(--line);border-radius:9px;padding:14px 14px 13px;background:var(--paper-2)}
+.topo-box.dark{background:var(--ink);border-color:var(--ink);color:rgba(243,239,230,.82)}
+.topo-box.dark b{color:#fbf8f0}
+.topo-box b{display:block;font-size:12.5px;color:var(--ink);margin-bottom:3px;font-weight:600}
+.topo-box span{display:block;font-size:10.5px;color:var(--muted);line-height:1.7}
+.topo-box.dark span{color:rgba(243,239,230,.55)}
+.topo-arrow{display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:16px;min-width:24px}
+.topo-label{font-size:10px;letter-spacing:.14em;color:var(--muted);margin:16px 0 8px;text-transform:uppercase}
+.topo-note{margin-top:18px;padding-top:14px;border-top:1px dashed var(--line);font-size:11px;color:var(--muted);line-height:1.8}
+.ops-side{display:flex;flex-direction:column;gap:12px}
+.ops-item{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:14px 16px;box-shadow:var(--shadow)}
+.ops-item b{display:block;font-size:12px;color:var(--ink);margin-bottom:2px}
+.ops-item span{font-size:11px;color:var(--ink-3);line-height:1.75}
+
+/* ---------- 路线 ---------- */
+.roadmap{display:flex;flex-direction:column;gap:0;border-left:1px solid var(--line-2);margin-left:6px}
+.rm{padding:0 0 24px 26px;position:relative}
+.rm::before{content:"";position:absolute;left:-5px;top:8px;width:9px;height:9px;border-radius:50%;background:var(--card);border:1.5px solid var(--gold);}
+.rm:last-child{padding-bottom:4px}
+.rm .p{font-family:'SFMono-Regular',Consolas,monospace;font-size:10.5px;letter-spacing:.1em;color:var(--gold);margin-bottom:3px}
+.rm h3{font-size:15.5px;margin-bottom:4px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.rm p{margin:0;font-size:12.5px;color:var(--ink-3);line-height:1.8;max-width:820px}
+.rm .dep{font-size:10.5px;color:var(--muted);margin-top:3px}
+.rm.hold::before{border-color:var(--line-2);background:var(--paper)}
+
+/* ---------- 页脚 ---------- */
+.footer{background:var(--ink);color:rgba(243,239,230,.55);margin-top:60px;padding:38px 0 34px}
+.footer-inner{max-width:1180px;margin:0 auto;padding:0 28px;display:flex;justify-content:space-between;gap:28px;flex-wrap:wrap;font-size:11px;line-height:1.9}
+.footer-inner b{color:rgba(243,239,230,.82);font-weight:500}
+.footer-inner .src{max-width:720px}
+.footer-inner .meta{text-align:right;white-space:nowrap}
+.footer-inner .meta span{display:block;color:var(--gold-l);letter-spacing:.12em;font-size:10px;margin-bottom:4px}
+
+/* ---------- 响应式 ---------- */
+@media (max-width:1080px){
+  .arch-grid,.ops-grid,.data-grid{grid-template-columns:1fr}
+  .aside{position:static;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .agent-grid{grid-template-columns:repeat(2,1fr)}
+  .chain{grid-template-columns:repeat(3,1fr)}
+}
+@media (max-width:900px){
+  .nav{display:none}
+  .hero-inner{padding-top:52px}
+  .hero-stats{grid-template-columns:repeat(2,1fr)}
+  .read-grid,.mod-grid,.rules-row,.guard-list,.shots{grid-template-columns:1fr}
+  .sec-head{grid-template-columns:56px 1fr;gap:16px}
+  .sec-num{font-size:34px}
+  .layer,.layer.biz{grid-template-columns:1fr}
+  .layer-tag{border-right:0;border-bottom:1px solid var(--line);flex-direction:row;align-items:baseline;gap:10px;padding:12px 16px}
+  .layer-tag em{margin-left:auto}
+  .step{grid-template-columns:36px 1fr}
+  .step .s-path{text-align:left;grid-column:2}
+  .aside{grid-template-columns:1fr}
+  .shots img{height:360px}
+  .footer-inner .meta{text-align:left}
+}
+@media (max-width:700px){
+  #flowSvg{min-width:0}
+  .flow-wrap{padding:14px 12px}
+}
+@media (max-width:600px){
+  .wrap,.topbar-inner,.hero-inner,.footer-inner{padding-left:18px;padding-right:18px}
+  .sec{padding-top:54px}
+  .hstat{padding:16px 18px}
+  .hstat .v{font-size:27px}
+  .chain{grid-template-columns:1fr 1fr}
+  .topo-row{flex-direction:column}
+  .topo-arrow{transform:rotate(90deg);min-height:20px}
+  .loop-step{min-width:100%}
+  .chip{white-space:normal;overflow-wrap:anywhere}
+  .stack-row{grid-template-columns:1fr;gap:6px}
+  .tbl-wrap{overflow-x:auto}
+  .hero-title{font-size:34px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#top">
+      <span class="brand-mark">c</span>
+      <span class="brand-txt"><b>campus_pro</b><span>架构与角色地图 · v1.0-trae</span></span>
+    </a>
+    <nav class="nav" id="nav" aria-label="章节导航">
+      <a href="#arch">架构</a>
+      <a href="#roles">角色</a>
+      <a href="#modules">模块</a>
+      <a href="#flow">数据流</a>
+      <a href="#agent">智能体</a>
+      <a href="#howto">操作</a>
+      <a href="#data">数据</a>
+      <a href="#ops">运维</a>
+      <a href="#roadmap">路线</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- ================= 首屏 ================= -->
+<section class="hero">
+  <div class="hero-inner">
+    <div class="kicker">京山市中等职业技术学校 · 系统理解件</div>
+    <h1 class="hero-title">班主任工作台<em>与</em><span class="nw">智能体</span></h1>
+    <p class="lede">
+      campus_pro 把一所中职学校的管理动作收进一个多角色平台：<strong>主数据在管理员</strong>、<strong>德育治理在政教处</strong>、<strong>日常班级经营在班主任</strong>、<strong>现场巡查在教官与寝管</strong>、<strong>成长叙事在学生与家长</strong>；中间由「一岗一智能体」的岗位秘书，把规则、草稿、推送与催办串成闭环。
+    </p>
+    <div class="hero-tags">
+      <span>FastAPI 单体</span><span>SQLite WAL</span><span>原生 JS 零构建</span><span>分层模块化</span><span>双机部署</span><span>7 类角色入口</span>
+    </div>
+    <div class="hero-stats">
+      <div class="hstat"><div class="v">7<small>类</small></div><div class="k">角色登录入口</div></div>
+      <div class="hstat"><div class="v">9<small>个</small></div><div class="k">班主任工作模块</div></div>
+      <div class="hstat"><div class="v">60<small>+</small></div><div class="k">固定业务路由</div></div>
+      <div class="hstat"><div class="v">24<small>班 / 111 生</small></div><div class="k">归档时线上数据</div></div>
+    </div>
+    <div class="hero-foot">本页回答三个问题：<span>系统由什么组成</span> · <span>每个角色能做什么</span> · <span>数据怎么流动</span></div>
+  </div>
+</section>
+
+<!-- ================= 00 一页看懂 ================= -->
+<section class="sec" id="overview">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">00</div>
+      <div>
+        <h2>一页看懂：三个视角</h2>
+        <p>这不是一套通用教务系统，而是围绕「班主任日常经营 + 德育量化治理 + 学生成长叙事」搭起来的工作台。三个视角分别对应它的骨架、权限与价值出口。</p>
+      </div>
+    </div>
+
+    <div class="read-grid">
+      <article class="read-card">
+        <div class="idx">STRUCTURE / 骨架</div>
+        <h3>一个单体，四层业务</h3>
+        <p>Web 进程直接加载业务模块，不拆微服务：<code>website</code> 管页面与接口，<code>tasks</code> 按接口、角色、领域、共享四层单向依赖，数据落在一个 SQLite 文件里。</p>
+        <div class="line">部署轻、回归稳、断网可用；代价是并发与横向扩展有限。</div>
+      </article>
+      <article class="read-card">
+        <div class="idx">GOVERNANCE / 权限</div>
+        <h3>七类角色，三套数据域</h3>
+        <p>管理员与政教处看全校，班主任只看本班，教官寝管看住宿与卫生现场，学生只看自己，家长只看被绑定的孩子，任课教师只看任教班与科目。</p>
+        <div class="line">越域由服务端强制 403 并留痕，前端只做提示。</div>
+      </article>
+      <article class="read-card">
+        <div class="idx">GROWTH / 出口</div>
+        <h3>两套评价，互不折算</h3>
+        <p>德育量化用「加分 / 扣分」记账，基准 100 分每学期、只认已确认事件；五维成长档案各维独立，不合成总分、不排名。学生端负责把成长讲成故事，家长端只看正向内容。</p>
+        <div class="line">德育分不进五维、不折算、不替代，是长期红线。</div>
+      </article>
+    </div>
+
+    <div class="rules-row">
+      <div class="rule"><b>为什么是单体</b><span>校内一台机器、几十到上百人使用，优先保证「能部署、能回滚、能离线」；模块边界靠目录与依赖方向约束，而不是靠网络拆分。</span></div>
+      <div class="rule"><b>为什么是 SQLite</b><span>单文件数据库便于双机快照、审计与恢复演练；WAL 模式兼顾读写，备份与一致性校验都有现成脚本。</span></div>
+      <div class="rule"><b>为什么要有智能体</b><span>班主任的痛点是「事多、口径多、还要留痕」。秘书把查询、草稿、提醒、催办收进一个对话入口，但所有写入仍要人工确认。</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 01 架构 ================= -->
+<section class="sec alt" id="arch">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">01</div>
+      <div>
+        <h2>分层架构：接入 → 应用 → 业务域 → 数据</h2>
+        <p>对外看是一个 FastAPI 应用，对内是严格单向依赖的分层单体。请求从浏览器或企业微信进来，经 Nginx 门禁进入 <code>website</code>，再向下调用 <code>tasks</code>；任何业务模块都不能反向依赖 Web 层。</p>
+      </div>
+    </div>
+
+    <div class="arch-grid">
+      <div class="layers">
+        <div class="layer">
+          <div class="layer-tag"><b>① 客户端层</b><em>校内终端 / 校外浏览器 / 企业微信</em></div>
+          <div class="layer-body">
+            <span class="chip">管理员台</span><span class="chip">政教处</span><span class="chip">班主任工作台</span><span class="chip">教官寝管</span><span class="chip">学生成长门户</span><span class="chip">家长端</span><span class="chip">任课教师</span>
+          </div>
+        </div>
+
+        <div class="layer">
+          <div class="layer-tag"><b>② 接入 / 网关层</b><em>Nginx：门禁、反代、主备</em></div>
+          <div class="layer-body">
+            <span class="chip gold">公网 19003 · 令牌门禁</span><span class="chip">旧栈 19002 并行</span><span class="chip">静态资源</span><span class="chip">主备 upstream</span><span class="chip">加密中转</span>
+          </div>
+        </div>
+
+        <div class="layer">
+          <div class="layer-tag"><b>③ 应用服务层</b><em>website/app · FastAPI 单体</em></div>
+          <div class="layer-body">
+            <span class="chip blue">templates 按角色分目录</span><span class="chip blue">api/v1 按角色分文件</span><span class="chip blue">services 鉴权</span><span class="chip blue">middleware CORS / 异常 / 日志</span><span class="chip blue">static 原生 JS</span><span class="chip blue">lifespan 初始化</span>
+          </div>
+        </div>
+
+        <div class="layer biz">
+          <div class="layer-tag"><b>④ 业务域层</b><em>tasks · 分层模块化单体</em></div>
+          <div class="biz-body">
+            <div class="sublayer">
+              <div class="sl-name">interfaces</div>
+              <div class="sl-chips"><span class="chip">server 路由分发</span><span class="chip">contract 路由与契约常量</span><span class="chip">worker 后台进程</span><span class="chip">Redis 线协议（可选）</span></div>
+            </div>
+            <div class="dep-note">依赖只能向下 ↓</div>
+            <div class="sublayer">
+              <div class="sl-name">modules</div>
+              <div class="sl-chips"><span class="chip teal">head_teacher 班主任 11 模块</span><span class="chip teal">supervisor 教官寝管</span><span class="chip teal">student 学生门户</span><span class="chip teal">leader 校领导</span><span class="chip teal">subject_teacher 任课</span></div>
+            </div>
+            <div class="sublayer">
+              <div class="sl-name">domain</div>
+              <div class="sl-chips"><span class="chip">identity 组织 / 账号 / 班级 / 绑定</span><span class="chip">growth 数据域 / 成长档案 / 成绩</span><span class="chip">collaboration 空间 / 家校 / 联邦</span><span class="chip">models 口径与红线常量</span></div>
+            </div>
+            <div class="sublayer">
+              <div class="sl-name">shared</div>
+              <div class="sl-chips"><span class="chip">config 配置</span><span class="chip">db SQLite / 建表 / 迁移</span><span class="chip">crypto 企微加解密</span><span class="chip">wecom 企微适配</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="layer">
+          <div class="layer-tag"><b>⑤ 数据层</b><em>SQLite · 文件 · Redis</em></div>
+          <div class="layer-body">
+            <span class="chip">runtime/dywork.db（WAL）</span><span class="chip">导入导出与附件</span><span class="chip">热备快照</span><span class="chip">Redis 6381（队列 / 推送，可选）</span>
+          </div>
+        </div>
+
+        <div class="layer">
+          <div class="layer-tag"><b>＋ 运维层</b><em>systemd · 审计 · 同步 · 回滚</em></div>
+          <div class="layer-body">
+            <span class="chip">campus-website / worker / redis</span><span class="chip">db_audit 一致性审计</span><span class="chip">db_sync 单向同步</span><span class="chip">_backup/&lt;日期&gt; 备份与 rollback.sh</span><span class="chip">healthz 探针</span>
+          </div>
+        </div>
+      </div>
+
+      <aside class="aside">
+        <div class="aside-card">
+          <h4>进程与端口（部署视图）</h4>
+          <dl>
+            <dt>website</dt><dd>FastAPI 单体，5005；页面 + REST 接口 + 会话鉴权</dd>
+            <dt>worker</dt><dd>独立进程，定时任务 / 队列；与 Web 通过 contract 约定</dd>
+            <dt>redis</dt><dd>6381；队列与响应通道，可关闭（单进程模式）</dd>
+            <dt>sqlite</dt><dd>runtime/dywork.db，首次启动幂等建表</dd>
+            <dt>nginx</dt><dd>19003 新栈门禁；19002 旧栈继续运行</dd>
+          </dl>
+        </div>
+        <div class="aside-note">
+          <b>关键设计：</b>单体模式下 Web 直接 <code>import tasks.*</code>，不经过 Redis；需要拆分时，同一套路由清单可切换到 worker + Redis 契约，业务代码不用改。
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 02 角色 ================= -->
+<section class="sec" id="roles">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">02</div>
+      <div>
+        <h2>角色地图：谁在什么域里做什么</h2>
+        <p>权限模型是「角色 × 操作 × 数据域」。登录后按角色自动跳转到各自入口；同一人可兼任多个职务，但进入哪个端、看哪个班，由服务端的绑定关系决定，不由前端传参决定。</p>
+      </div>
+    </div>
+
+    <div class="filter-row">
+      <button class="fbtn on" data-filter="all" type="button">全部角色</button>
+      <button class="fbtn" data-filter="live" type="button">已上线</button>
+      <button class="fbtn" data-filter="planned" type="button">规划中</button>
+      <span class="filter-hint" id="roleCount">7 个在线入口 + 2 个预留角色</span>
+    </div>
+
+    <div class="role-grid" id="roleGrid">
+
+      <article class="role-card" data-status="live">
+        <div class="role-head">
+          <div class="role-ico">管</div>
+          <div class="role-title">
+            <h3>管理员 <span class="pill live"><span class="dot"></span>已上线</span></h3>
+            <div class="role-entry">/api/admin</div>
+          </div>
+        </div>
+        <dl class="role-dl">
+          <dt>鉴权</dt><dd>admin_auth：管理员账号 + 角色 + 启用状态</dd>
+          <dt>数据域</dt><dd>全校（人员、班级、寝室、账号总台账）</dd>
+        </dl>
+        <ul class="role-fn">
+          <li>概览 KPI 与审计留痕</li>
+          <li>教工账号、学生账号批量生成 / 重置 / 停用</li>
+          <li>学生 14 列主数据：导入、导出、转班留痕</li>
+          <li>班级与专业、班主任绑定 / 解绑、寝室字典</li>
+        </ul>
+        <div class="role-mod">8 个视图 · 37 个端点 · 模块归属 <code>modules/leader</code> + <code>domain/identity</code></div>
+      </article>
+
+      <article class="role-card" data-status="live">
+        <div class="role-head">
+          <div class="role-ico">政</div>
+          <div class="role-title">
+            <h3>政教处 <span class="pill live"><span class="dot"></span>已上线</span></h3>
+            <div class="role-entry">/api/deyu</div>
+          </div>
+        </div>
+        <dl class="role-dl">
+          <dt>鉴权</dt><dd>deyu_auth：学校账号类别 = 政教处，管理员放行</dd>
+          <dt>数据域</dt><dd>全校德育；班级字典只读、寝室可写</dd>
+        </dl>
+        <ul class="role-fn">
+          <li>德育指标库：新增、改分、启停、停用不影响历史</li>
+          <li>登记 → 确认 / 驳回 / 作废的状态机</li>
+          <li>周 / 月 / 学期全校统计，班级与学生筛选、Excel 导出</li>
+          <li>名单导入、学号编排、寝室统一分配</li>
+        </ul>
+        <div class="role-mod">5 个视图 · 24 个 deyu 端点 · 模块归属 <code>domain/growth</code> + <code>head_teacher/moral_*</code></div>
+      </article>
+
+      <article class="role-card" data-status="live">
+        <div class="role-head">
+          <div class="role-ico">班</div>
+          <div class="role-title">
+            <h3>班主任 <span class="pill live"><span class="dot"></span>已上线</span></h3>
+            <div class="role-entry">/api/head_teacher_workbench</div>
+          </div>
+        </div>
+        <dl class="role-dl">
+          <dt>鉴权</dt><dd>会话 + account_bindings(portal=headteacher) + classes.head_teacher_userid</dd>
+          <dt>数据域</dt><dd>仅本班；跨班取数 403 并留痕</dd>
+        </dl>
+        <ul class="role-fn">
+          <li>九大工作模块：小秘书、成长档案、班级空间、出勤、学情、德育、班务、家校、数据</li>
+          <li>座位表 / 寝室表同源，拖拽排位并回写学生住宿信息</li>
+          <li>周报自动生成、人工确认后归档</li>
+          <li>重点学生标记与科任反馈汇总</li>
+        </ul>
+        <div class="role-mod">9 个模块 · 模块归属 <code>modules/head_teacher</code>（11 个业务文件 + 导出适配器）</div>
+      </article>
+
+      <article class="role-card" data-status="live">
+        <div class="role-head">
+          <div class="role-ico">警</div>
+          <div class="role-title">
+            <h3>教官 / 寝管 <span class="pill live"><span class="dot"></span>已上线</span></h3>
+            <div class="role-entry">/api/inspector</div>
+          </div>
+        </div>
+        <dl class="role-dl">
+          <dt>鉴权</dt><dd>inspector_auth：类别 ∈ 教官 / 寝管 / 教官寝管，管理员放行</dd>
+          <dt>数据域</dt><dd>住宿生 + 教室 / 寝室 / 清洁区现场</dd>
+        </dl>
+        <ul class="role-fn">
+          <li>违纪违规 13 项、仪容仪表 5 项，各 −1 分</li>
+          <li>卫生检查 6 项：教室 / 寝室 / 清洁区，优 +1、差 −1</li>
+          <li>现场提交即时生效；本人可撤回当日记录</li>
+          <li>政教处 / 管理员可作废；学生级记录镜像进德育台账</li>
+        </ul>
+        <div class="role-mod">3 类巡查 · 模块归属 <code>modules/supervisor</code>（inspection + dorms）</div>
+      </article>
+
+      <article class="role-card" data-status="live">
+        <div class="role-head">
+          <div class="role-ico">生</div>
+          <div class="role-title">
+            <h3>学生 <span class="pill live"><span class="dot"></span>已上线</span></h3>
+            <div class="role-entry">/api/student</div>
+          </div>
+        </div>
+        <dl class="role-dl">
+          <dt>鉴权</dt><dd>student_auth：会话 → 学号 → students 唯一匹配；仅本人</dd>
+          <dt>数据域</dt><dd>仅本人；家长另行独立会话</dd>
+        </dl>
+        <ul class="role-fn">
+          <li>学号即账号，初始密码 = 学号；移动端单壳 5 Tab</li>
+          <li>5 个启用量表 / 106 题：逐题作答、续答、暂存、提交</li>
+          <li>五维画像（雷达图、优势 ≥70 / 待发展 ≤40）、成长时间轴</li>
+          <li>待办聚合、学期目标与打卡、分享码、隐私与数据权利</li>
+        </ul>
+        <div class="role-mod">5 Tab · 16 张幂等新表 · 模块归属 <code>modules/student/student_portal</code></div>
+      </article>
+
+      <article class="role-card" data-status="live">
+        <div class="role-head">
+          <div class="role-ico">家</div>
+          <div class="role-title">
+            <h3>家长 <span class="pill live"><span class="dot"></span>已上线</span></h3>
+            <div class="role-entry">/api/family/login</div>
+          </div>
+        </div>
+        <dl class="role-dl">
+          <dt>鉴权</dt><dd>孩子生成 6 位登录码 / 长期账号；独立会话 role=parent</dd>
+          <dt>数据域</dt><dd>仅被绑定的学生；越权 403 并留痕</dd>
+        </dl>
+        <ul class="role-fn">
+          <li>6 位登录码默认 30 分钟、限次使用；绑定孩子用一次性短码</li>
+          <li>只看首页、成长时间轴、画像、待办等正向内容</li>
+          <li>查看成绩需家长申请、孩子同意后授权</li>
+          <li>不提供实时定位、聊天记录等监看能力</li>
+        </ul>
+        <div class="role-mod">独立会话 · 只读派生视图 · 模块归属 <code>domain/collaboration/family_share</code> + <code>modules/student</code></div>
+      </article>
+
+      <article class="role-card" data-status="live">
+        <div class="role-head">
+          <div class="role-ico">师</div>
+          <div class="role-title">
+            <h3>任课教师 <span class="pill live"><span class="dot"></span>已上线</span></h3>
+            <div class="role-entry">/api/teacher</div>
+          </div>
+        </div>
+        <dl class="role-dl">
+          <dt>鉴权</dt><dd>teacher_auth：任教绑定（教师 → 班级 + 科目）</dd>
+          <dt>数据域</dt><dd>仅任教班与任教科目</dd>
+        </dl>
+        <ul class="role-fn">
+          <li>查看任教班级与花名册</li>
+          <li>创建 / 选择考试批次</li>
+          <li>录入与查看成绩，供班主任学情模块引用</li>
+          <li>课堂 / 作业点评走协同推送，不直接改德育分</li>
+        </ul>
+        <div class="role-mod">成绩域 <code>domain/growth/exam_scores</code>；座位表只读、点评闭环仍在路线中</div>
+      </article>
+
+      <article class="role-card" data-status="planned">
+        <div class="role-head">
+          <div class="role-ico">领</div>
+          <div class="role-title">
+            <h3>校领导 <span class="pill plan"><span class="dot"></span>预留</span></h3>
+            <div class="role-entry">modules/leader（未挂载入口）</div>
+          </div>
+        </div>
+        <dl class="role-dl">
+          <dt>鉴权</dt><dd>规划中：按行政职务装载，只读为主</dd>
+          <dt>数据域</dt><dd>全校统计（不含个人与班级明细）</dd>
+        </dl>
+        <ul class="role-fn">
+          <li>全校学情与德育看板</li>
+          <li>重点班级标记（可写）</li>
+          <li>消息下发，复用政教处统计口径</li>
+        </ul>
+        <div class="role-mod">已预留 <code>modules/leader/admins.py</code>；P2-2 排期</div>
+      </article>
+
+      <article class="role-card" data-status="planned">
+        <div class="role-head">
+          <div class="role-ico">勤</div>
+          <div class="role-title">
+            <h3>后勤 <span class="pill plan"><span class="dot"></span>未开始</span></h3>
+            <div class="role-entry">—</div>
+          </div>
+        </div>
+        <dl class="role-dl">
+          <dt>鉴权</dt><dd>规划中：角色与权限需扩展</dd>
+          <dt>数据域</dt><dd>楼宇与物资，不接触学生敏感信息</dd>
+        </dl>
+        <ul class="role-fn">
+          <li>寝室 / 教室报修工单</li>
+          <li>楼宇与物资台账</li>
+          <li>与教官寝管现场记录衔接</li>
+        </ul>
+        <div class="role-mod">P3-1 排期；当前以教官寝管先覆盖现场巡查</div>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+<!-- ================= 03 模块 ================= -->
+<section class="sec alt" id="modules">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">03</div>
+      <div>
+        <h2>功能模块：每个入口里有什么</h2>
+        <p>同一个业务对象在不同角色下呈现不同粒度：政教处看全校台账，班主任看本班经营，教官看现场事项，学生看自己的成长，家长看被授权的片段。下面按角色切换查看。</p>
+      </div>
+    </div>
+
+    <div class="tab-shell">
+      <div class="tabs" data-tabgroup="modules">
+        <button type="button" class="on" data-tab="head">班主任 · 9</button>
+        <button type="button" data-tab="deyu">政教处 · 5</button>
+        <button type="button" data-tab="admin">管理员 · 8</button>
+        <button type="button" data-tab="insp">教官寝管 · 3</button>
+        <button type="button" data-tab="stu">学生端 · 5</button>
+        <button type="button" data-tab="fam">家长端 · 4</button>
+        <button type="button" data-tab="tea">任课教师 · 3</button>
+      </div>
+
+      <div class="tab-panel" data-panel="head">
+        <div class="mod-grid">
+          <article class="mod-card"><div class="mod-no">M01</div><h3>小秘书</h3><p>今日待办、班级态势、重点学生、科任反馈、本周周报与红点集中待办。对话式入口，查询与草稿为主。</p><div class="kv">对话 / 周报卡片 / 关注名单 / 两段式写入</div></article>
+          <article class="mod-card"><div class="mod-no">M02</div><h3>成长档案</h3><p>五维独立记录与确认、证书、报告生成 / 编辑 / 发布；成长时间轴与学期档案。</p><div class="kv">报告载荷仅 student_id / name / gender / class_id</div></article>
+          <article class="mod-card"><div class="mod-no">M03</div><h3>班级空间</h3><p>座位表与寝室表同源：拖拽排位、自动排位、落座回写、导出 Excel / PDF。</p><div class="kv">床位唯一 / 容量 / 性别校验</div></article>
+          <article class="mod-card"><div class="mod-no">M04</div><h3>出勤统计</h3><p>本周出勤率、出勤走势、早自习 / 午休后迟到 / 旷课三类占比、异常明细与登记。</p><div class="kv">按月 / 按学期；登记计入当月台账</div></article>
+          <article class="mod-card"><div class="mod-no">M05</div><h3>学情预警</h3><p>需关注学生、作业提交情况、最近一次考试；成绩来自任课教师录入的批次。</p><div class="kv">只作教学参考，不生成德育结论</div></article>
+          <article class="mod-card"><div class="mod-no">M06</div><h3>德育量化</h3><p>班级整体与学生个人双面板；每日量化分布曲线、学生卡片、确认台账。</p><div class="kv">基准 100 分 / 学期，仅 confirmed 计分</div></article>
+          <article class="mod-card"><div class="mod-no">M07</div><h3>班务减负</h3><p>本周班务事项、转介回执、集中红点：转介 / 告知 / 销号三类动作。</p><div class="kv">销号留三元组审计；空态不摆示例</div></article>
+          <article class="mod-card"><div class="mod-no">M08</div><h3>家校协同</h3><p>分享给家长、已发布内容、成绩查看申请、家校沟通登记与记录查询。</p><div class="kv">对外发布须人工签发，秘书不代发</div></article>
+          <article class="mod-card"><div class="mod-no">M09</div><h3>数据备份</h3><p>学生 / 教师 / 成绩 Excel 维护入口，一键备份（含数据库快照），数据接入概况。</p><div class="kv">导入逐行错误明细；模板可下载</div></article>
+        </div>
+        <div class="howto-note">九个模块共用同一套本班数据域：切换模块不换权限，任何模块都拿不到别班数据。</div>
+      </div>
+
+      <div class="tab-panel" data-panel="deyu" hidden>
+        <div class="stack-list">
+          <div class="stack-row"><div class="sr-t"><b>概览</b><i>全校德育态势</i></div><div class="sr-d">本周登记量、待确认、重点名单、班级对比入口；只呈现摘要，明细跳转各视图。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>德育指标</b><i>指标库维护</i></div><div class="sr-d">两方向指标（掌声鼓励 / 有待改善）新增、改分、启停、删除；事件保存分值快照，改分只影响新事件。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>德育登记</b><i>事件录入与审核</i></div><div class="sr-d">按班级 / 学生登记事件，进入 pending；可确认、驳回、作废。只有 confirmed 进入量化与统计。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>全校统计</b><i>周 / 月 / 学期</i></div><div class="sr-d">班级与学生双维度、指标筛选、重点识别（扣分阈值 / 连续下滑 / 同类频次），支持 Excel 导出与口径说明。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>名单与寝室</b><i>主数据与分配</i></div><div class="sr-d">班级增改、学生名单导入、学号编排预览与应用、寝室统一分配 / 移出；与管理员主数据同源。</div></div>
+        </div>
+      </div>
+
+      <div class="tab-panel" data-panel="admin" hidden>
+        <div class="stack-list">
+          <div class="stack-row"><div class="sr-t"><b>概览</b><i>KPI 与审计</i></div><div class="sr-d">班级数、学生数、账号数、最近操作审计；作为全校总台账的入口。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>教工管理</b><i>账号台账</i></div><div class="sr-d">新增、批量导入 / 导出、重置密码、启停、删除；职务与班级映射可查。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>学生账号</b><i>批量生成</i></div><div class="sr-d">按班批量生成、重置密码、停用；学号即账号，初始密码与学号一致。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>学生管理</b><i>14 列主数据</i></div><div class="sr-d">新增、编辑、导入、导出、单人 / 批量转班；姓名 / 性别 / 班级必填，学号可空自动生成。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>班级管理</b><i>班级生命周期</i></div><div class="sr-d">增删改、批量设置专业、导出；班级字典是德育、寝室、座位表的共同基础。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>班主任管理</b><i>绑定与解绑</i></div><div class="sr-d">从班主任池选择、绑定到班级；主职务标记影响登录后进入哪个工作台。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>寝室管理</b><i>寝室字典</i></div><div class="sr-d">楼栋、房号、容量、性别与余量；供政教处与班主任分配床位。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>系统</b><i>改密与配置</i></div><div class="sr-d">管理员改密；运行参数、环境与部署信息由配置文件与运维脚本管理。</div></div>
+        </div>
+      </div>
+
+      <div class="tab-panel" data-panel="insp" hidden>
+        <div class="stack-list">
+          <div class="stack-row"><div class="sr-t"><b>违纪违规</b><i>13 项 · 学生级</i></div><div class="sr-d">按姓名 / 学号检索学生（仅返回学号、姓名、班级、班主任），选择事项提交，每项 −1；即时生效。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>仪容仪表</b><i>5 项 · 学生级</i></div><div class="sr-d">现场检查项固定，提交即计入；学生级记录同步镜像到德育台账并置 confirmed。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>卫生检查</b><i>6 项 · 班级 / 寝室级</i></div><div class="sr-d">教室 / 寝室 / 清洁区三个对象，优 +1、差 −1；只进巡查台账，不写学生德育分。</div></div>
+        </div>
+        <div class="howto-note">撤回与作废是两条不同的线：本人只能撤回当日记录；政教处 / 管理员可作废任意记录，作废同步把德育镜像置 void。</div>
+      </div>
+
+      <div class="tab-panel" data-panel="stu" hidden>
+        <div class="stack-list">
+          <div class="stack-row"><div class="sr-t"><b>首页</b><i>成长概览</i></div><div class="sr-d">德育分（基准 100、仅本人可见）、考勤率、作业提交率、测评完成度、画像标签与快捷入口。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>测评</b><i>量表与画像</i></div><div class="sr-d">5 个启用量表 / 106 题；逐题作答、续答、暂存、提交；重复提交 409；完成后生成雷达画像与优势 / 待发展标签。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>时间轴</b><i>成长事件</i></div><div class="sr-d">按类型筛选与分页；德育只显示 confirmed 事件；没有总分、排名与班级均值。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>待办</b><i>四类聚合</i></div><div class="sr-d">未交作业、待测评、待打卡、考勤异常聚合；完成与忽略都留痕，不反复打扰。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>我的</b><i>计划与权利</i></div><div class="sr-d">学期目标、周计划、每日打卡；隐私与数据权利、家长绑定码签发、分享记录。</div></div>
+        </div>
+
+        <div class="shot-block">
+          <div class="shot-head">
+            <h3>学生端实景（390 × 844 移动视口）</h3>
+            <span>截图取自 docs/screenshots，数据为演示学生</span>
+          </div>
+          <div class="shots">
+            <figure>
+              <img src="assets/student-home.jpg" alt="学生端首页：德育分、考勤、作业与快捷入口" loading="lazy">
+              <figcaption><b>首页</b>德育分、考勤、作业、测评完成度四张卡，明确「仅本人可见、不公开排名」。</figcaption>
+            </figure>
+            <figure>
+              <img src="assets/student-profile.jpg" alt="学生端画像页：五维雷达与优势待发展标签" loading="lazy">
+              <figcaption><b>我的画像</b>雷达图按维度独立给分，只给优势 ≥70 与待发展 ≤40 标签，不合成总分。</figcaption>
+            </figure>
+            <figure>
+              <img src="assets/family-login.jpg" alt="家长端登录页：登录、绑定孩子与说明" loading="lazy">
+              <figcaption><b>家长端</b>用孩子生成的短码登录；只呈现正向成长与协同事项，不含定位与聊天监看。</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-panel" data-panel="fam" hidden>
+        <div class="stack-list">
+          <div class="stack-row"><div class="sr-t"><b>登录 / 绑定</b><i>短码与口令</i></div><div class="sr-d">孩子生成 6 位登录码（默认 30 分钟、限次）；绑定孩子用一次性短码，家长自设口令后长期登录。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>孩子首页</b><i>本周概况</i></div><div class="sr-d">只呈现被授权的正向信息：本周德育变化、出勤概况、待办与协同事项。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>时间轴 / 画像</b><i>成长叙事</i></div><div class="sr-d">查看孩子主动分享或班主任发布的内容；画像等增强内容需孩子授权后才可见。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>成绩查看</b><i>双同意</i></div><div class="sr-d">家长发起申请，孩子同意后授权查看；被拒绝或撤销即不可见，全过程留痕。</div></div>
+        </div>
+      </div>
+
+      <div class="tab-panel" data-panel="tea" hidden>
+        <div class="stack-list">
+          <div class="stack-row"><div class="sr-t"><b>任教绑定</b><i>班级 + 科目</i></div><div class="sr-d">只看到自己任教的班级与科目；由教务处课表 / 任教绑定决定，不由前端选择。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>花名册与批次</b><i>按班按考次</i></div><div class="sr-d">载入任教班学生名单，创建或选择考试批次，批次名与日期经清洗后入库。</div></div>
+          <div class="stack-row"><div class="sr-t"><b>成绩录入</b><i>分数与查询</i></div><div class="sr-d">按学生录入分数，支持按批次 / 科目 / 学生查询；供班主任学情与家长授权查看引用。</div></div>
+        </div>
+        <div class="howto-note">任课教师与班主任之间不是隶属关系，只存在协同教育关系：反馈单向、定向、脱敏，不进入行政推送链。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 04 数据流 ================= -->
+<section class="sec" id="flow">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">04</div>
+      <div>
+        <h2>数据流转：四条主链路</h2>
+        <p>系统里绝大多数动作，最终都落在四条链路上：一条德育事件链、一条成长档案链、一条主数据链、一条协同与待办链。看懂了这四条，就看懂了数据从哪里来、在哪里被确认、又流向谁。</p>
+      </div>
+    </div>
+
+    <div class="flow-wrap">
+      <svg id="flowSvg" viewBox="0 0 1160 640" role="img" aria-label="德育事件、成长档案、主数据、协同四条数据流">
+        <noscript><text x="20" y="40" font-size="14">此图表需要启用 JavaScript。</text></noscript>
+      </svg>
+      <div class="flow-legend">
+        <span><i style="background:#a98545"></i>德育事件流</span>
+        <span><i style="background:#2c6b62"></i>成长档案流</span>
+        <span><i style="background:#245179"></i>主数据流</span>
+        <span><i style="background:#a9772f"></i>协同与待办流</span>
+      </div>
+    </div>
+
+    <div class="rules-row">
+      <div class="rule"><b>只认「已确认」</b><span>德育登记、巡查记录先进入待确认或即时生效状态；统计、周报、学生时间轴只消费 confirmed。pending 与 void 不计分、不出现在成长叙事里。</span></div>
+      <div class="rule"><b>不估算、不顶替</b><span>数据域未接入或口径未对齐时返回「暂不可用」，不用旧值、示例值或其他班数据填充；未生成归寝数据不得当作未归。</span></div>
+      <div class="rule"><b>快照优先于现值</b><span>事件保存登记时的指标分值快照；指标改分只影响新事件，停用指标不影响历史统计与导出。</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 05 智能体 ================= -->
+<section class="sec alt" id="agent">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">05</div>
+      <div>
+        <h2>智能体机制：一岗一智能体，人审不放手</h2>
+        <p>这里的「智能体」不是独立聊天窗口，而是随职务装载的岗位秘书：一个 <code>post_id</code> 绑定唯一 <code>agent_id</code>，带着该职务的数据域、口径与话术进入工作台。模型可以生成建议，但写入、发布、推送的闸门始终在服务端。</p>
+      </div>
+    </div>
+
+    <div class="agent-grid">
+      <article class="agent-card">
+        <div class="a-k">ONE POST · ONE AGENT</div>
+        <h3>按职务装载</h3>
+        <p>班主任、政教干事、团委副书记等每个职务各有一个智能体；切换职务即归档旧空间、清空会话、待确认写入与催办草稿，不继承上一职务的数据域。</p>
+      </article>
+      <article class="agent-card">
+        <div class="a-k">THREE PORTALS</div>
+        <h3>三端分离</h3>
+        <p>教师端管所任课程的日常教学，班主任端管本班经营，行政端管履职、汇总、审批、推送与催办。一人可跨端，但三端数据与智能体互不打通。</p>
+      </article>
+      <article class="agent-card">
+        <div class="a-k">RULE ENGINE</div>
+        <h3>规则兜底，模型可选</h3>
+        <p><code>LLM_ENABLED=false</code> 时走可回归的规则引擎；开启后把系统提示词注入大模型，但红线拦截、派生区校验、两段式写入与审计仍由服务层强制。</p>
+      </article>
+      <article class="agent-card">
+        <div class="a-k">HUMAN IN THE LOOP</div>
+        <h3>两段式写入</h3>
+        <p>所有写入先生成回显草稿，不落业务库；用户明确确认后才落库，含糊回复要二次确认。周报归档是独立人审点，未确认版本不进成长档案。</p>
+      </article>
+    </div>
+
+    <div class="chain-box">
+      <div class="chain-head">
+        <h3>六级行政链：上行自动，下行只催直接下级</h3>
+        <span>L1 → L6 · 逐级不越级 · 团委线单列</span>
+      </div>
+      <div class="chain">
+        <div class="chain-step"><div class="lv">L1</div><b>班主任</b><span>本班派生结论 · 姓名掩码</span></div>
+        <div class="chain-step"><div class="lv">L2</div><b>政教干事</b><span>本岗条线明细 · 所辖班级</span></div>
+        <div class="chain-step"><div class="lv">L3</div><b>政教副主任<br>＝团委副书记</b><span>分管条线汇总 · 同级双线并列</span></div>
+        <div class="chain-step"><div class="lv">L4</div><b>政教主任<br>（兼团委书记）</b><span>全校德育口径 · 年级对比</span></div>
+        <div class="chain-step"><div class="lv">L5</div><b>分管德育副校长</b><span>分管线指标与项目进度</span></div>
+        <div class="chain-step"><div class="lv">L6</div><b>校长</b><span>仅全校统计指标</span></div>
+      </div>
+      <div class="chain-arrows">
+        <span>↑ <b>上行</b>：周报按频率自动生成、逐级推送，人审不阻断上行</span>
+        <span>↓ <b>下行</b>：先回显 → 确认下达 → 限时反馈 → 超时升级提醒</span>
+      </div>
+      <div class="chain-side">团委线按团内程序单列（<code style="background:rgba(255,255,255,.08);color:#e8dcc4">in_chain=0</code>）：不进行政推送链、不作为催办对象、不纳入工作台考核与留痕。安全、舆情、重大心理危机、涉法涉诉不进系统，以电话 / 当面为准。</div>
+    </div>
+
+    <div class="loop">
+      <div class="loop-title">
+        <h3>一次秘书请求的完整回路</h3>
+        <span>从一句话到一条可审计的记录</span>
+      </div>
+      <div class="loop-steps">
+        <div class="loop-step"><div class="n">01 INPUT</div><b>输入</b><span>对话、事件、周报触发或巡查记录</span></div>
+        <div class="loop-step"><div class="n">02 INTENT</div><b>意图识别</b><span>规则引擎匹配；启用模型时注入系统提示词</span></div>
+        <div class="loop-step"><div class="n">03 GUARD</div><b>护栏校验</b><span>人工通道、敏感字段、心理区、对外定性、跨域</span></div>
+        <div class="loop-step"><div class="n">04 DRAFT</div><b>草稿回显</b><span>生成 pending 草稿，不落业务库</span></div>
+        <div class="loop-step"><div class="n">05 CONFIRM</div><b>人工确认</b><span>明确确认才落库；含糊则二次确认</span></div>
+        <div class="loop-step"><div class="n">06 AUDIT</div><b>落库与审计</b><span>userid + post_id + agent_id 三元组留痕</span></div>
+      </div>
+      <div class="guard-list">
+        <div class="guard"><div class="g-k">闸</div><div><b>人工通道</b> · 命中安全 / 舆情 / 危机 / 涉法涉诉关键词，直接回退电话或当面话术，零留痕，只记分类计数。</div></div>
+        <div class="guard"><div class="g-k">闸</div><div><b>敏感与心理</b> · 成绩排名、心理明细、家长电话等字段一律拒绝生成；心理区不进学生端。</div></div>
+        <div class="guard"><div class="g-k">闸</div><div><b>对外发布</b> · 秘书不代发家长通知；对外内容须人工签发，避免把「建议」当成「结论」。</div></div>
+        <div class="guard"><div class="g-k">闸</div><div><b>跨域取数</b> · 跨班、跨端、跨职务取数返回 403 语义并写审计；前端不能靠传参越权。</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 06 操作 ================= -->
+<section class="sec" id="howto">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">06</div>
+      <div>
+        <h2>操作动线：上手走一遍</h2>
+        <p>按角色给出最短可用路径。真实使用时，多数人只走其中一两条线；管理员和政教处负责把底座铺好，班主任、教官、学生与家长才是每天在线上产生数据的人。</p>
+      </div>
+    </div>
+
+    <div class="tab-shell howto">
+      <div class="tabs" data-tabgroup="howto">
+        <button type="button" class="on" data-tab="h-admin">管理员</button>
+        <button type="button" data-tab="h-deyu">政教处</button>
+        <button type="button" data-tab="h-head">班主任</button>
+        <button type="button" data-tab="h-insp">教官寝管</button>
+        <button type="button" data-tab="h-stu">学生</button>
+        <button type="button" data-tab="h-fam">家长</button>
+        <button type="button" data-tab="h-tea">任课教师</button>
+      </div>
+
+      <div class="tab-panel howto-body" data-panel="h-admin">
+        <div class="steps">
+          <div class="step"><div class="s-no">1</div><div class="s-main"><b>登录并进入管理台</b><span>访问根路径，已登录管理员会被自动跳转到 <code>/api/admin</code>；未登录先到统一登录页。</span></div><div class="s-path">/ → /api/admin</div></div>
+          <div class="step"><div class="s-no">2</div><div class="s-main"><b>看概览与审计</b><span>核对班级数、学生数、账号数与最近操作，确认底座数据没有异常。</span></div><div class="s-path">概览</div></div>
+          <div class="step"><div class="s-no">3</div><div class="s-main"><b>建班与设专业</b><span>新增班级或批量设置专业；班级字典是后续德育、寝室、座位表的共同基础。</span></div><div class="s-path">班级管理 → 批量设置专业</div></div>
+          <div class="step"><div class="s-no">4</div><div class="s-main"><b>导入学生主数据</b><span>下载模板 → 填写 14 列 → 导入；逐行错误明细可下载，学号留空会自动生成。</span></div><div class="s-path">学生管理 → 导入模板 / 批量导入</div></div>
+          <div class="step"><div class="s-no">5</div><div class="s-main"><b>绑定班主任</b><span>从班主任池选择人员绑定到班级；主职务决定该账号登录后进入班主任工作台还是任课教师端。</span></div><div class="s-path">班主任管理 → 绑定</div></div>
+          <div class="step"><div class="s-no">6</div><div class="s-main"><b>维护寝室与账号</b><span>建寝室字典（容量 / 性别），批量生成学生账号；初始密码与学号一致。</span></div><div class="s-path">寝室管理 / 学生账号</div></div>
+          <div class="step"><div class="s-no">7</div><div class="s-main"><b>处理转班与异常</b><span>学生转班走单人 / 批量转班并留痕；账号异常用重置密码或停用处理。</span></div><div class="s-path">学生管理 → 批量转班</div></div>
+        </div>
+        <div class="howto-note">管理员的动作尽量一次做对：主数据一旦错位，后面所有角色的口径都会跟着错。</div>
+      </div>
+
+      <div class="tab-panel howto-body" data-panel="h-deyu" hidden>
+        <div class="steps">
+          <div class="step"><div class="s-no">1</div><div class="s-main"><b>进入政教处台</b><span>学校账号类别为政教处即自动进入；管理员也可放行进入。</span></div><div class="s-path">/api/deyu</div></div>
+          <div class="step"><div class="s-no">2</div><div class="s-main"><b>维护指标库</b><span>按「加分 / 扣分」两方向建指标，设分值；停用指标不会改动历史记录。</span></div><div class="s-path">德育指标 → 新增 / 改分 / 启停</div></div>
+          <div class="step"><div class="s-no">3</div><div class="s-main"><b>登记与审核事件</b><span>登记后进入待确认；逐条确认、驳回或作废。只有确认的事件才计分。</span></div><div class="s-path">德育登记 → 提交 / 审核</div></div>
+          <div class="step"><div class="s-no">4</div><div class="s-main"><b>看全校统计</b><span>按周 / 月 / 学期切换，按班级、学生、指标筛选；导出 Excel 附口径说明。</span></div><div class="s-path">全校统计 → 导出</div></div>
+          <div class="step"><div class="s-no">5</div><div class="s-main"><b>整理名单与寝室</b><span>导入名单、学号编排预览后应用；按寝室容量统一分配，避免与班主任端冲突。</span></div><div class="s-path">名单与寝室 → 学号编排 / 寝室分配</div></div>
+        </div>
+        <div class="howto-note">政教处的统计与班主任端同源：同一事件在两端看到的结果必须一致，差异只能来自权限裁剪，不能来自口径分叉。</div>
+      </div>
+
+      <div class="tab-panel howto-body" data-panel="h-head" hidden>
+        <div class="steps">
+          <div class="step"><div class="s-no">1</div><div class="s-main"><b>登录进入本班工作台</b><span>账号须绑定班主任职务；系统按绑定关系确定班级，不靠前端传班号。</span></div><div class="s-path">/api/head_teacher_workbench</div></div>
+          <div class="step"><div class="s-no">2</div><div class="s-main"><b>先看小秘书</b><span>今日待办、重点学生、科任反馈、本周周报与红点；需要写记录时用对话生成草稿。</span></div><div class="s-path">小秘书</div></div>
+          <div class="step"><div class="s-no">3</div><div class="s-main"><b>确认德育与考勤</b><span>在德育量化里核对本班事件，在出勤统计里登记早自习 / 午休后迟到 / 旷课。</span></div><div class="s-path">德育量化 / 出勤统计</div></div>
+          <div class="step"><div class="s-no">4</div><div class="s-main"><b>排座位与寝室</b><span>在班级空间拖拽卡片排位，或自动排位；落座会回写学生住宿信息，床位唯一。</span></div><div class="s-path">班级空间 → 座位表 / 寝室表</div></div>
+          <div class="step"><div class="s-no">5</div><div class="s-main"><b>写成长记录与周报</b><span>五维记录逐条确认；周报生成后先核对，确认归档后才进入成长档案。</span></div><div class="s-path">成长档案 / 周报归档</div></div>
+          <div class="step"><div class="s-no">6</div><div class="s-main"><b>家校沟通与分享</b><span>登记沟通留痕；向家长分享内容须人工签发，成绩查看走申请 + 孩子同意。</span></div><div class="s-path">家校协同</div></div>
+        </div>
+        <div class="howto-note">班主任端的所有「写」都要经过确认：草稿回显、周报归档、记录确认，三步各有一次人审。</div>
+      </div>
+
+      <div class="tab-panel howto-body" data-panel="h-insp" hidden>
+        <div class="steps">
+          <div class="step"><div class="s-no">1</div><div class="s-main"><b>登录巡查端</b><span>账号类别为教官 / 寝管 / 教官寝管即进入；管理员可放行。</span></div><div class="s-path">/api/inspector</div></div>
+          <div class="step"><div class="s-no">2</div><div class="s-main"><b>检索对象</b><span>违纪与仪容按姓名 / 学号检索学生，只返回学号、姓名、班级、班主任；卫生检查选班级或寝室。</span></div><div class="s-path">学生检索 / 班级 / 寝室</div></div>
+          <div class="step"><div class="s-no">3</div><div class="s-main"><b>选事项并提交</b><span>违纪 13 项、仪容 5 项各 −1；卫生按教室 / 寝室 / 清洁区选优 +1 或差 −1。</span></div><div class="s-path">提交记录</div></div>
+          <div class="step"><div class="s-no">4</div><div class="s-main"><b>撤回或等待作废</b><span>本人只能撤回当日记录；跨日或争议记录由政教处 / 管理员作废，德育镜像同步置 void。</span></div><div class="s-path">记录列表 → 撤回 / 作废</div></div>
+        </div>
+        <div class="howto-note">现场提交即生效，是为了不让巡查变成事后补录；但生效不等于不可纠错，纠错必须留痕。</div>
+      </div>
+
+      <div class="tab-panel howto-body" data-panel="h-stu" hidden>
+        <div class="steps">
+          <div class="step"><div class="s-no">1</div><div class="s-main"><b>用学号登录</b><span>登录页选择「学生账号」，输入学号；初始密码与学号相同，首次登录后建议修改。</span></div><div class="s-path">/ → /api/student</div></div>
+          <div class="step"><div class="s-no">2</div><div class="s-main"><b>看首页四张卡</b><span>德育分、考勤率、作业提交率、测评完成度；页面明确「仅本人可见、不公开排名」。</span></div><div class="s-path">首页</div></div>
+          <div class="step"><div class="s-no">3</div><div class="s-main"><b>完成测评</b><span>选择量表逐题作答，可暂存续答；提交后生成画像。重复提交会被拒绝（409）。</span></div><div class="s-path">测评 → 作答 → 提交</div></div>
+          <div class="step"><div class="s-no">4</div><div class="s-main"><b>回看成长</b><span>时间轴按类型筛选；待办里处理未交作业、待打卡与考勤异常。</span></div><div class="s-path">时间轴 / 待办</div></div>
+          <div class="step"><div class="s-no">5</div><div class="s-main"><b>管理隐私与家长</b><span>在「我的 → 隐私与数据权利」勾选可见范围、生成 6 位家长登录码；分享码可随时撤销。</span></div><div class="s-path">我的 → 隐私 / 分享</div></div>
+        </div>
+        <div class="howto-note">学生端不放入心理测评入口，也不展示排名与班级均值：这是设计约束，不是功能缺失。</div>
+      </div>
+
+      <div class="tab-panel howto-body" data-panel="h-fam" hidden>
+        <div class="steps">
+          <div class="step"><div class="s-no">1</div><div class="s-main"><b>用孩子给的短码登录</b><span>在家长端输入 6 位码；码默认 30 分钟有效且限次，过期需孩子重新生成。</span></div><div class="s-path">/api/family/login</div></div>
+          <div class="step"><div class="s-no">2</div><div class="s-main"><b>首次绑定孩子</b><span>选「绑定孩子」，填学号与一次性绑定码，自设口令；绑定成功后改用学号 + 口令登录。</span></div><div class="s-path">绑定孩子</div></div>
+          <div class="step"><div class="s-no">3</div><div class="s-main"><b>看正向成长</b><span>孩子首页、时间轴、画像、待办；只看被授权的片段，不含学号、全名、家长电话与原始作答。</span></div><div class="s-path">首页 / 时间轴 / 画像</div></div>
+          <div class="step"><div class="s-no">4</div><div class="s-main"><b>申请查看成绩</b><span>发起申请，孩子同意后才可见；孩子拒绝或撤销后立即失效，全过程留痕。</span></div><div class="s-path">成绩查看申请</div></div>
+        </div>
+        <div class="howto-note">家长端的产品边界是「共同见证成长」，不是「远程监看」：不提供实时定位、聊天记录与心理明细。</div>
+      </div>
+
+      <div class="tab-panel howto-body" data-panel="h-tea" hidden>
+        <div class="steps">
+          <div class="step"><div class="s-no">1</div><div class="s-main"><b>登录任课教师端</b><span>按任教绑定进入；只看到自己任教的班级与科目。</span></div><div class="s-path">/api/teacher</div></div>
+          <div class="step"><div class="s-no">2</div><div class="s-main"><b>载入花名册</b><span>选择班级后载入学生名单；名单来自学生主数据，不在本端另建。</span></div><div class="s-path">任教班级 → 花名册</div></div>
+          <div class="step"><div class="s-no">3</div><div class="s-main"><b>选考试批次</b><span>新建或选择已有批次（如期中、月考），批次名与日期会做格式清洗。</span></div><div class="s-path">考试批次</div></div>
+          <div class="step"><div class="s-no">4</div><div class="s-main"><b>录入并保存成绩</b><span>逐生录入分数后保存；班主任学情模块与家长授权查看会引用这批数据。</span></div><div class="s-path">成绩录入 → 保存</div></div>
+        </div>
+        <div class="howto-note">成绩只作教学参考：不能据此生成德育结论，也不能绕过班主任直接写给家长。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 07 数据与红线 ================= -->
+<section class="sec alt" id="data">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">07</div>
+      <div>
+        <h2>数据模型与五条红线</h2>
+        <p>所有角色最终读写的是同一组 SQLite 表。理解项目，最省力的方式是先记住七个数据簇，再记住五条不能破的红线；剩下的是界面与流程的排列组合。</p>
+      </div>
+    </div>
+
+    <div class="data-grid">
+      <div class="tbl-wrap">
+        <table class="data">
+          <thead><tr><th>数据簇</th><th>关键表与用途</th></tr></thead>
+          <tbody>
+            <tr><td>主数据</td><td><code>classes</code>（含专业、班主任）· <code>students</code>（14 列，<code>class_id + student_id</code> 主键）· <code>student_accounts</code> · <code>admins</code> · <code>school_accounts</code> · <code>head_teacher_pool</code> · <code>account_bindings</code></td></tr>
+            <tr><td>班级空间</td><td><code>dorms</code> · <code>dorm_changes</code> · <code>student_transfers</code>；座位 / 床位落座回写 <code>students.dorm / bed_no</code></td></tr>
+            <tr><td>德育</td><td><code>moral_criteria</code>（指标与分值）· <code>dom_behavior</code>（事件、<code>criteria_id / recorded_by / confirmed_by / confirmed_at</code>、状态机）</td></tr>
+            <tr><td>巡查</td><td><code>inspection_records</code>：违纪 / 仪容 / 卫生台账；学生级记录同事务镜像进 <code>dom_behavior(confirmed)</code></td></tr>
+            <tr><td>成长与成绩</td><td><code>growth_*</code>（五维记录、证书、报告）· <code>teaching_assignments</code> · <code>exam_batches</code> · <code>exam_scores</code></td></tr>
+            <tr><td>学生门户</td><td>16 张幂等表：<code>scales</code> · <code>scale_items</code> · <code>assessments</code> · <code>assessment_answers</code> · <code>scores</code> · <code>profiles</code> · <code>assess_batches</code> · <code>student_goals</code> · <code>student_plan_checks</code> · <code>student_todos_state</code> · <code>shares</code> · <code>share_access_logs</code> · <code>parent_accounts</code> · <code>parent_bindings</code> · <code>parent_grants</code> · <code>parent_bind_codes</code></td></tr>
+            <tr><td>协同与智能体</td><td><code>family_share_codes / items / views</code> · <code>family_score_requests</code> · <code>spaces / space_events</code> · <code>push_flow</code> · <code>dun_*</code> · <code>pending_writes</code> · <code>audit / redline</code> · <code>agent_registry</code> · <code>focus_marks</code> · <code>teacher_comments</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <div class="redlines">
+          <div class="redline"><div class="rl-no">1</div><div><b>数据不出校</b><span>业务与账号数据只存校内服务器；校外访问仅经云端加密中转与只读备份。</span></div></div>
+          <div class="redline"><div class="rl-no">2</div><div><b>五维与德育量化分离</b><span>五维各维独立，不合成总分、不排名；德育分单独计算，不并入、不折算、不替代。</span></div></div>
+          <div class="redline"><div class="rl-no">3</div><div><b>成长报告字段白名单</b><span>报告与导出物的学生载荷仅允许 <code>student_id / name / gender / class_id</code> 四项。</span></div></div>
+          <div class="redline"><div class="rl-no">4</div><div><b>数据域收敛</b><span>班主任仅本班，政教处 / 校领导全校，科任仅任教班与科目；越权一律 403 并留痕。</span></div></div>
+          <div class="redline"><div class="rl-no">5</div><div><b>迁移只增不改</b><span>新增表 / 列一律幂等迁移，<code>PRAGMA table_info</code> 守门；重复启动不报错、不丢数据。</span></div></div>
+        </div>
+        <div class="redline-note">口径补充：德育基准 100 分 / 学期，仅 confirmed 计分，不公开学生排名；分享码只存哈希，默认 24 小时、最长 7 天、可撤销；访客载荷不含学号、全名、家长电话与原始作答。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 08 运维 ================= -->
+<section class="sec" id="ops">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">08</div>
+      <div>
+        <h2>部署与运维：双机主备、可审计、可回滚</h2>
+        <p>线上是「台式机为业务主库、云端为公网镜像与灾备」的双机形态。校内终端直连主库，校外经公网门禁反代到主库；同步是手工触发的单向流程，失败自动回滚。</p>
+      </div>
+    </div>
+
+    <div class="ops-grid">
+      <div class="topo">
+        <div class="topo-label">校外访问（公网）</div>
+        <div class="topo-row">
+          <div class="topo-box"><b>校外浏览器 / 手机</b><span>学生、家长与出差教师</span></div>
+          <div class="topo-arrow">→</div>
+          <div class="topo-box dark"><b>公网 Nginx :19003</b><span>令牌门禁 · 加密中转 · 主备 upstream</span></div>
+          <div class="topo-arrow">→</div>
+          <div class="topo-box"><b>台式机 :5005</b><span>业务主库 · <code>10.66.0.4</code></span></div>
+        </div>
+        <div class="topo-label">校内访问（内网）</div>
+        <div class="topo-row">
+          <div class="topo-box"><b>校内终端</b><span>办公室 / 教室 / 值班室</span></div>
+          <div class="topo-arrow">→</div>
+          <div class="topo-box"><b>内网直连</b><span>不经公网，低延迟</span></div>
+          <div class="topo-arrow">→</div>
+          <div class="topo-box"><b>台式机 :5005</b><span>同一业务主库</span></div>
+        </div>
+        <div class="topo-label">镜像与灾备</div>
+        <div class="topo-row">
+          <div class="topo-box"><b>台式机主库</b><span>热备快照 · 审计基线</span></div>
+          <div class="topo-arrow"><span style="font-size:9px;letter-spacing:.06em">同步</span></div>
+          <div class="topo-box"><b>单向同步</b><span><code>db_sync.sh</code> · 失败回滚</span></div>
+          <div class="topo-arrow">→</div>
+          <div class="topo-box"><b>云端 :5005</b><span>公网镜像 / 灾备 · <code>127.0.0.1</code></span></div>
+        </div>
+        <div class="topo-label">应用与数据</div>
+        <div class="topo-row">
+          <div class="topo-box dark"><b>FastAPI website</b><span>页面、接口、会话、鉴权、审计</span></div>
+          <div class="topo-arrow">→</div>
+          <div class="topo-box"><b>SQLite WAL</b><span><code>runtime/dywork.db</code> · 幂等建表</span></div>
+          <div class="topo-arrow">↔</div>
+          <div class="topo-box"><b>Redis :6381 + worker</b><span>队列 / 定时任务 / 推送；可关闭</span></div>
+        </div>
+        <div class="topo-note">旧栈 <code>/opt/school_pro</code>（19002）保持运行，新栈使用独立端口（5005 / 6381 / 19003）与独立数据库副本，互不影响。</div>
+      </div>
+
+      <div class="ops-side">
+        <div class="ops-item"><b>一致性审计</b><span><code>tools/db_audit.py</code> 比对主库与镜像快照，输出 <code>identical: true</code>，退出码 0 / 1，可直接进流水线。</span></div>
+        <div class="ops-item"><b>单向同步</b><span><code>tools/db_sync.sh</code>：台式机热备 → 传输 → 云端停机替换 → 启动 → 回取镜像 → 自动审计；任一步失败即回滚。</span></div>
+        <div class="ops-item"><b>备份与演练</b><span><code>_backup/&lt;日期&gt;/</code> 含数据库快照、文件包与 <code>rollback.sh</code>；热备与恢复均做过实测演练。</span></div>
+        <div class="ops-item"><b>启动顺序</b><span>lifespan 内依次初始化：建表 → 组织同步 → 数据域 → 指标 → 花名册 → 成长 → 座位 → 账号 → 绑定 → 班级 → 寝室 → 学生门户 → 秘书。</span></div>
+        <div class="ops-item"><b>质量基线</b><span>归档文档记录：Web 层回归 293 passed / 1 skipped；双机 <code>healthz=200</code>、审计一致；移动端三档视口冒烟 0 控制台错误。</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 09 路线 ================= -->
+<section class="sec alt" id="roadmap">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="sec-num">09</div>
+      <div>
+        <h2>演进路线：下一步补什么</h2>
+        <p>已上线的是「主数据 + 德育治理 + 班主任工作台 + 现场巡查 + 学生成长 + 家长协同」这一整条主线。剩余工作集中在科任闭环、校领导看板、学情分析与后勤，以及智能化外延。</p>
+      </div>
+    </div>
+
+    <div class="roadmap">
+      <div class="rm">
+        <div class="p">P2-1 · 科任教师闭环</div>
+        <h3>任课绑定、成绩上传、课堂 / 作业点评 <span class="pill plan">部分完成</span></h3>
+        <p>成绩录入与任教绑定已可用；课堂点评、作业反馈与座位表只读仍在排期。依赖成绩域与课表绑定的稳定。</p>
+        <div class="dep">现状：录成绩可用；点评走协同推送，不直写德育。</div>
+      </div>
+      <div class="rm">
+        <div class="p">P2-2 · 校领导看板</div>
+        <h3>全校学情与德育看板、重点班级标记、消息下发 <span class="pill plan">待排期</span></h3>
+        <p>只读为主、标记可写；统计口径直接复用政教处，避免出现第二套数字。</p>
+        <div class="dep">已预留 modules/leader，等待权限与口径确认。</div>
+      </div>
+      <div class="rm">
+        <div class="p">P2-3 · 学情分析</div>
+        <h3>成绩导入、分数段 / 散点 / 历次联动 <span class="pill plan">待排期</span></h3>
+        <p>建立在 P2-1 的数据之上；分析结果不进入成长报告白名单，只作教学参考。</p>
+        <div class="dep">依赖：稳定的考试批次与科目编码。</div>
+      </div>
+      <div class="rm">
+        <div class="p">P3-1 · 后勤支撑</div>
+        <h3>报修工单、楼宇与物资台账 <span class="pill plan">未开始</span></h3>
+        <p>教官寝管已覆盖现场巡查，后勤补的是「发现问题之后」的处置链；不接触学生敏感信息。</p>
+        <div class="dep">依赖：角色与权限扩展。</div>
+      </div>
+      <div class="rm">
+        <div class="p">P3-2 · 智能化外延</div>
+        <h3>智能预警与数据大屏、智慧校园只读对接、移动端优化 <span class="pill plan">待排期</span></h3>
+        <p>预警规则由政教处与招就处审定，系统只承接转介与回执；外部对接坚持只读，不反向写入主库。</p>
+        <div class="dep">依赖：P2 数据与接口稳定。</div>
+      </div>
+      <div class="rm hold">
+        <div class="p">边界 · 暂不做</div>
+        <h3>排课、即时家校聊天、复杂审批流、跨库实时双向同步、德育分并入五维</h3>
+        <p>这些能力要么属于教务核心系统，要么会破坏现有红线与口径；在当前阶段明确不做，避免系统边界失控。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div class="src">
+      <b>campus_pro · 系统架构与角色地图</b><br>
+      依据仓库内 README.md、tasks/README.md、docs/需求基线_v2.0.md、docs/系统设计框架与开发进度_v1.9 与当前代码结构整理；数量与状态以归档文档与代码为准。<br>
+      本页是理解件，不替代需求基线、部署手册与验收记录。
+    </div>
+    <div class="meta">
+      <span>ARCHIVE / v1.0-trae</span>
+      生成于 2026-11-28<br>
+      单文件 HTML · 无前端构建
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- 滚动进度 ---------- */
+  var bar = document.getElementById('progress');
+  function onScroll(){
+    var h = document.documentElement;
+    var max = h.scrollHeight - h.clientHeight;
+    var p = max > 0 ? (h.scrollTop / max) * 100 : 0;
+    bar.style.width = p + '%';
+  }
+  window.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+
+  /* ---------- 导航高亮 ---------- */
+  var links = Array.prototype.slice.call(document.querySelectorAll('#nav a'));
+  var secs = links.map(function(a){ return document.querySelector(a.getAttribute('href')); }).filter(Boolean);
+  if ('IntersectionObserver' in window && secs.length){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (e.isIntersecting){
+          links.forEach(function(a){ a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id); });
+        }
+      });
+    }, {rootMargin:'-25% 0px -60% 0px', threshold:0.01});
+    secs.forEach(function(s){ io.observe(s); });
+  }
+
+  /* ---------- 角色筛选 ---------- */
+  var fbtns = document.querySelectorAll('.fbtn');
+  var cards = document.querySelectorAll('.role-card');
+  var countEl = document.getElementById('roleCount');
+  fbtns.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      fbtns.forEach(function(b){ b.classList.toggle('on', b === btn); });
+      var f = btn.dataset.filter;
+      var shown = 0;
+      cards.forEach(function(c){
+        var ok = f === 'all' || c.dataset.status === f;
+        c.style.display = ok ? '' : 'none';
+        if (ok) shown++;
+      });
+      if (countEl){
+        countEl.textContent = f === 'all' ? '7 个在线入口 + 2 个预留角色'
+          : (f === 'live' ? shown + ' 个已上线入口' : shown + ' 个预留 / 未开始角色');
+      }
+    });
+  });
+
+  /* ---------- 标签页 ---------- */
+  document.querySelectorAll('[data-tabgroup]').forEach(function(group){
+    var shell = group.closest('.tab-shell');
+    group.querySelectorAll('button[data-tab]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        group.querySelectorAll('button[data-tab]').forEach(function(b){ b.classList.toggle('on', b === btn); });
+        var name = btn.dataset.tab;
+        shell.querySelectorAll('[data-panel]').forEach(function(p){ p.hidden = (p.dataset.panel !== name); });
+      });
+    });
+  });
+
+  /* ---------- 数据流图 ---------- */
+  var LANES = [
+    {
+      label:'德育事件流', note:'采集 → 人工确认 → 只认 confirmed → 汇总与触达', color:'#a98545',
+      nodes:[
+        {t:'事件采集', s:['政教处登记 · 教官巡查','班主任登记 / 科任反馈']},
+        {t:'待确认', s:['pending 事件与草稿','不进入统计与叙事']},
+        {t:'人工确认', s:['confirmed / void','确认人、时间、依据留痕']},
+        {t:'量化台账', s:['基准 100 分 / 学期','指标分值取事件快照']},
+        {t:'汇总与触达', s:['周报 · 六级推送','学生端时间轴']}
+      ]
+    },
+    {
+      label:'成长档案流', note:'测评 → 维度计分 → 画像 → 时间轴 → 分享与家长', color:'#2c6b62',
+      nodes:[
+        {t:'量表测评', s:['5 个启用量表','106 题 · 可暂存续答']},
+        {t:'维度计分', s:['Likert 1..k / 反向','多选按选项归维']},
+        {t:'五维画像', s:['雷达图 · 各维独立','优势 ≥70 / 待发展 ≤40']},
+        {t:'成长时间轴', s:['类型筛选 + 分页','德育仅 confirmed']},
+        {t:'分享与家长端', s:['8 位分享码 / 可撤销','白名单只读载荷']}
+      ]
+    },
+    {
+      label:'主数据流', note:'导入 → 学生主数据 → 身份与绑定 → 班级寝室 → 各端读取', color:'#245179',
+      nodes:[
+        {t:'名单与账号', s:['导入 / 新增 / 批量生成','学号可空自动生成']},
+        {t:'学生主数据', s:['14 列字段','class_id + student_id']},
+        {t:'身份与绑定', s:['学号即账号','职务 → 班级 / 科目']},
+        {t:'班级与寝室', s:['转班留痕','床位唯一 / 容量 / 性别']},
+        {t:'各端读取', s:['班主任 · 教官 · 学生','家长 · 任课教师']}
+      ]
+    },
+    {
+      label:'协同与待办流', note:'反馈 → 秘书汇总 → 分派转介 → 回执 → 归档留痕', color:'#a9772f',
+      nodes:[
+        {t:'协同输入', s:['科任课堂 / 作业反馈','家长沟通 / 班主任登记']},
+        {t:'小秘书汇总', s:['重点学生标记','待办 · 红点 · 周报']},
+        {t:'分派与转介', s:['转介 L2 台账','人工签发告知']},
+        {t:'回执', s:['已接收 / 处置中','已销号三态']},
+        {t:'归档留痕', s:['两段式写入','三元组审计']}
+      ]
+    }
+  ];
+
+  function esc(s){
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function buildDefs(){
+    var defs = '<defs>';
+    LANES.forEach(function(lane, li){
+      defs += '<marker id="arw' + li + '" markerWidth="7" markerHeight="7" refX="5.4" refY="3" orient="auto">'
+        + '<path d="M0,0 L6,3 L0,6 z" fill="' + lane.color + '" opacity=".65"/></marker>';
+    });
+    return defs + '</defs>';
+  }
+
+  function renderFlow(){
+    var svg = document.getElementById('flowSvg');
+    if (!svg) return;
+    var mobile = window.innerWidth < 700;
+    var out = '';
+
+    if (mobile){
+      /* 窄屏：每条链路纵向排列，避免横向滚动 */
+      var W = 360, L = 8, NW = W - L - 8, NH = 72, GP = 22;
+      var y = 8;
+      LANES.forEach(function(lane, li){
+        out += '<g class="lane">';
+        out += '<text x="' + L + '" y="' + (y + 14) + '" class="lane-label" fill="' + lane.color + '">' + esc(lane.label) + '</text>';
+        out += '<text x="' + L + '" y="' + (y + 30) + '" class="lane-note" style="font-size:9.5px">' + esc(lane.note) + '</text>';
+        y += 40;
+        lane.nodes.forEach(function(nd, i){
+          out += '<g class="flow-node">';
+          out += '<rect class="node-bg" x="' + L + '" y="' + y + '" width="' + NW + '" height="' + NH + '" rx="9"></rect>';
+          out += '<rect x="' + L + '" y="' + y + '" width="' + NW + '" height="3.5" rx="2" fill="' + lane.color + '"></rect>';
+          out += '<text class="node-title" x="' + (L + 13) + '" y="' + (y + 25) + '" style="font-size:13.5px">' + esc(nd.t) + '</text>';
+          nd.s.forEach(function(line, k){
+            out += '<text class="node-sub" x="' + (L + 13) + '" y="' + (y + 45 + k * 15) + '" style="font-size:10.5px">' + esc(line) + '</text>';
+          });
+          out += '</g>';
+          if (i < lane.nodes.length - 1){
+            out += '<line x1="' + (W / 2) + '" y1="' + (y + NH + 3) + '" x2="' + (W / 2) + '" y2="' + (y + NH + GP - 4) + '" stroke="' + lane.color + '" stroke-width="1.3" opacity=".5" marker-end="url(#arw' + li + ')"></line>';
+          }
+          y += NH + GP;
+        });
+        y += 16;
+        out += '</g>';
+      });
+      svg.setAttribute('viewBox', '0 0 ' + W + ' ' + (y + 8));
+    } else {
+      /* 宽屏：五节点横向链路 */
+      var WID = 1160, LEFT = 12, RIGHT = 12, GAP = 30, H = 82, LANE = 152, TOP = 18;
+      var totalH = TOP + LANES.length * LANE + 8;
+      svg.setAttribute('viewBox', '0 0 ' + WID + ' ' + totalH);
+
+      LANES.forEach(function(lane, li){
+        var y0 = TOP + li * LANE;
+        out += '<g class="lane">';
+        out += '<text x="' + LEFT + '" y="' + (y0 + 14) + '" class="lane-label" fill="' + lane.color + '">' + esc(lane.label) + '</text>';
+        out += '<text x="' + (LEFT + 112) + '" y="' + (y0 + 14) + '" class="lane-note">' + esc(lane.note) + '</text>';
+
+        var n = lane.nodes.length;
+        var w = (WID - LEFT - RIGHT - (n - 1) * GAP) / n;
+
+        lane.nodes.forEach(function(nd, i){
+          var x = LEFT + i * (w + GAP);
+          var y = y0 + 30;
+          out += '<g class="flow-node">';
+          out += '<rect class="node-bg" x="' + x + '" y="' + y + '" width="' + w + '" height="' + H + '" rx="10"></rect>';
+          out += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="4" rx="2" fill="' + lane.color + '"></rect>';
+          out += '<text class="node-title" x="' + (x + 14) + '" y="' + (y + 29) + '">' + esc(nd.t) + '</text>';
+          nd.s.forEach(function(line, k){
+            out += '<text class="node-sub" x="' + (x + 14) + '" y="' + (y + 52 + k * 16) + '">' + esc(line) + '</text>';
+          });
+          out += '</g>';
+
+          if (i < n - 1){
+            var ax = x + w + 7, bx = x + w + GAP - 7, cy = y + H / 2;
+            out += '<line x1="' + ax + '" y1="' + cy + '" x2="' + (bx - 4) + '" y2="' + cy + '" stroke="' + lane.color + '" stroke-width="1.4" opacity=".5" marker-end="url(#arw' + li + ')"></line>';
+          }
+        });
+        out += '</g>';
+      });
+    }
+
+    svg.innerHTML = buildDefs() + out;
+  }
+
+  var wasMobile = window.innerWidth < 700;
+  renderFlow();
+
+  var resizeTimer = null;
+  window.addEventListener('resize', function(){
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function(){
+      var nowMobile = window.innerWidth < 700;
+      if (nowMobile !== wasMobile){
+        wasMobile = nowMobile;
+        renderFlow();
+      }
+    }, 200);
+  });
+
+})();
+</script>
+</body>
+</html>

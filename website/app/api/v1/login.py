@@ -18,9 +18,11 @@ from fastapi.templating import Jinja2Templates
 from app import APP_DIR
 from app.initializer import g
 from app.services import wecom_oauth
+from app.services import academic_auth
 from app.services import deyu_auth
 from app.services import inspector_auth
 from app.services import student_auth
+from app.services import teacher_auth
 from tasks.domain.identity import accounts as school_accounts
 from tasks.modules.leader import admins
 
@@ -92,6 +94,15 @@ def _local_enabled(env_accounts: dict[str, str]) -> bool:
         pass
     try:
         return admins.count() > 0
+    except Exception:
+        return False
+
+
+def _is_leader(userid: str) -> bool:
+    """校领导判定（懒加载，避免模块加载期循环导入）。"""
+    try:
+        from app.services import leader_auth
+        return leader_auth.is_leader(userid)
     except Exception:
         return False
 
@@ -190,11 +201,25 @@ async def login_submit(request: Request):
     elif deyu_auth.is_deyu_account(username):
         # 政教处优先进入独立工作台；班主任等其余角色保持原逻辑（前端默认工作台）
         data["next"] = "/api/deyu"
+    elif academic_auth.is_academic_account(username):
+        # 教务处：直达教务工作台（课表 / 任课指定 / 考试与成绩 / 成绩分析）
+        data["next"] = "/api/academic"
     elif inspector_auth.is_inspector_account(username):
         data["next"] = "/api/inspector"
+    elif _is_leader(username):
+        # 校领导（校长 / 副校长等）：直达只读聚合看板，
+        # 避免落进班主任工作台看到空态（非本班数据）。
+        data["next"] = "/api/leader"
     elif student_auth.is_student_account(username):
         # 学生：学号即账号，登录后直达个人门户（只本人数据）
         data["next"] = "/api/student"
+    elif teacher_auth.is_subject_teacher(username):
+        # 任课教师（非班主任）：直达成绩录入端
+        data["next"] = "/api/teacher"
+    elif teacher_auth.is_staff_account(username):
+        # 教工兜底：尚未分配任教班级的教师也进任课教师端（页面内提示「暂无任课」），
+        # 不能落到班主任工作台——那会让非班主任看到别人的班级骨架。
+        data["next"] = "/api/teacher"
     response = JSONResponse({"code": 0, "error": "", "data": data})
     response.set_cookie(
         wecom_oauth.SESSION_COOKIE,

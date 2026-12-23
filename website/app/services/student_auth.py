@@ -22,6 +22,7 @@ from fastapi.responses import JSONResponse
 from app.initializer import g
 from app.services import wecom_oauth
 from tasks.shared import db
+from tasks.domain.collaboration import family_share
 from tasks.modules.student import (student_accounts, student_portal)
 
 _DISABLED = {"停用", "disabled", "inactive"}
@@ -113,16 +114,24 @@ def _parent_secret() -> bytes:
     return str(g.config.AUTH_COOKIE_SECRET or "").encode("utf-8")
 
 
-def sign_parent_session(binding, ttl: int = PARENT_TTL_SECONDS) -> str:
-    """家长会话票据：role=parent + 绑定三元 + 过期时间，HMAC 签名。"""
-    payload = json.dumps({
+def sign_parent_session(grant, ttl: int = PARENT_TTL_SECONDS) -> str:
+    """家长会话票据：role=parent + 授权来源 + 绑定三元 + 过期时间，HMAC 签名。
+
+    grant 来源两种：
+    - 6 位码登录：{source: "code", code_id, class_id, student_id}
+    - 长期账号：{source: "binding", binding_id(或 id), class_id, student_id}
+    """
+    source = str(grant.get("source") or ("code" if grant.get("code_id") else "binding"))
+    payload = {
         "role": "parent",
-        "binding_id": str(binding["id"]),
-        "class_id": str(binding["class_id"]),
-        "student_id": str(binding["student_id"]),
+        "source": source,
+        "binding_id": str(grant.get("binding_id") or grant.get("id") or ""),
+        "code_id": str(grant.get("code_id") or ""),
+        "class_id": str(grant.get("class_id")),
+        "student_id": str(grant.get("student_id")),
         "exp": int(time.time()) + ttl,
-    }, separators=(",", ":")).encode("utf-8")
-    body = _b64(payload)
+    }
+    body = _b64(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
     sig = _b64(hmac.new(_parent_secret(), body.encode("ascii"), hashlib.sha256).digest())
     return "%s.%s" % (body, sig)
 
@@ -144,25 +153,53 @@ def read_parent_session(token: str) -> dict | None:
     return payload
 
 
-def current_parent(request: Request) -> dict | None:
-    """校验家长会话并回查绑定是否仍有效；撤回/越权返回 None。"""
-    payload = read_parent_session(request.cookies.get(PARENT_COOKIE, ""))
-    if not payload:
-        return None
-    try:
-        binding = student_portal.get_binding(payload.get("binding_id"))
-    except Exception:
-        return None
+def _grant_from_payload(payload):
+    """把会话载荷还原为授权上下文；码 / 绑定失效返回 None。"""
+    if payload.get("source") == "code":
+        code = family_share.get_code(payload.get("code_id"))
+        if not code or not family_share.code_alive(payload.get("code_id")):
+            return None
+        if (str(code["class_id"]) != str(payload.get("class_id"))
+                or str(code["student_id"]) != str(payload.get("student_id"))):
+            return None
+        return {"source": "code", "code_id": code["id"],
+                "binding_id": "", "class_id": str(code["class_id"]),
+                "student_id": str(code["student_id"]),
+                "code": code, "scopes": family_share.code_scopes(code)}
+    binding = student_portal.get_binding(payload.get("binding_id"))
     if not binding:
         return None
     if (str(binding["class_id"]) != str(payload.get("class_id"))
             or str(binding["student_id"]) != str(payload.get("student_id"))):
         return None
-    return binding
+    grant = dict(binding)
+    grant.update({"source": "binding", "binding_id": binding["id"], "code_id": "",
+                  "scopes": list(family_share.SCOPES.keys())})
+    return grant
+
+
+def current_parent(request: Request) -> dict | None:
+    """校验家长会话并回查码 / 绑定是否仍有效；失效返回 None。"""
+    payload = read_parent_session(request.cookies.get(PARENT_COOKIE, ""))
+    if not payload:
+        return None
+    try:
+        return _grant_from_payload(payload)
+    except Exception:
+        return None
+
+
+def grant_allows(grant, scope) -> bool:
+    """家长授权范围判定：长期绑定账号默认全量；6 位码按签发时勾选。"""
+    if not grant:
+        return False
+    if grant.get("source") != "code":
+        return True
+    return str(scope) in set(grant.get("scopes") or [])
 
 
 def parent_or_error(request: Request):
-    """返回 (binding, None) 或 (None, error_response)。
+    """返回 (grant, None) 或 (None, error_response)。
 
     按口径：未绑定家长身份或越权访问一律 403，并写审计。
     """
@@ -175,10 +212,14 @@ def parent_or_error(request: Request):
         return None, JSONResponse(
             {"code": 403, "message": "未绑定家长身份或授权已失效"}, status_code=403,
         )
-    binding = current_parent(request)
-    if not binding:
+    try:
+        grant = _grant_from_payload(payload)
+    except Exception:
+        grant = None
+    if not grant:
         try:
-            db.audit({"user_id": "parent:%s" % payload.get("binding_id"),
+            db.audit({"user_id": "parent:%s" % (payload.get("binding_id")
+                                                or payload.get("code_id")),
                       "post_id": "-", "agent_id": "-", "level": "parent"},
                      "parent.forbidden", "denied", "family",
                      "绑定已撤回或越权访问")
@@ -187,4 +228,4 @@ def parent_or_error(request: Request):
         return None, JSONResponse(
             {"code": 403, "message": "未绑定该学生或授权已撤回"}, status_code=403,
         )
-    return binding, None
+    return grant, None

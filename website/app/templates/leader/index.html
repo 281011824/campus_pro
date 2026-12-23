@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>校领导数据看板 · 京山市中等职业技术学校</title>
+<link rel="stylesheet" href="/static/leader/leader.css?v=20261128a">
+<link rel="stylesheet" href="/static/notifications/notif.css?v=20261128n1">
+<script src="/static/leader/leader.js?v=20261129a" defer></script>
+<script src="/static/notifications/notif.js?v=20261128n1" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="seal">校</span>
+    <div>
+      <b>校领导数据看板</b>
+      <small>京山市中等职业技术学校 · 只读聚合 · 不作排名</small>
+    </div>
+  </div>
+  <div class="tools">
+    <span id="notif-bell"></span>
+    <span class="viewer" id="viewer">—</span>
+    <a class="btn ghost sm" href="/api/v1/logout">退出</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="bar">
+    <div class="seg" id="scopeSeg" role="group" aria-label="统计维度">
+      <button type="button" class="on" data-scope="school">全校</button>
+      <button type="button" data-scope="grade">按年级</button>
+      <button type="button" data-scope="class">按班级</button>
+    </div>
+    <div class="seg" id="periodSeg" role="group" aria-label="统计周期">
+      <button type="button" data-period="day">按日</button>
+      <button type="button" class="on" data-period="month">按月</button>
+      <button type="button" data-period="term">按学期</button>
+    </div>
+    <label class="field" id="monthWrap">月份 <input type="month" id="month"></label>
+    <label class="field" id="dayWrap" hidden>日期 <input type="date" id="day"></label>
+    <label class="field" id="gradeWrap" hidden>年级 <select id="grade"></select></label>
+    <label class="field" id="classWrap" hidden>班级 <select id="classSel"></select></label>
+    <span class="range" id="rangeLabel">—</span>
+  </section>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="grid">
+    <div class="card">
+      <div class="card-head">
+        <h2>走势</h2>
+        <span class="badge" id="trendBadge">—</span>
+      </div>
+      <div class="card-body" id="trend">
+        <div class="loading">加载中…</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2 id="distTitle">分布</h2>
+        <span class="hint">出勤率 / 德育净分 / 归寝异常</span>
+      </div>
+      <div class="card-body" id="dist">
+        <div class="loading">加载中…</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>重点提示名单</h2>
+      <span class="hint">按旷课、迟到与德育扣分合计提示，仅供核查</span>
+    </div>
+    <div class="card-body flush" id="focus">
+      <div class="loading">加载中…</div>
+    </div>
+  </section>
+
+  <p class="foot">口径：出勤率 = 实到（含迟到）÷ 应到，请假单列；德育只计已确认事件；归寝异常取寝管点验；
+    成绩仅给均分与及格率参考值，不提供排名与明细。</p>
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

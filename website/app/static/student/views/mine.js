@@ -13,7 +13,12 @@
     el.innerHTML = A.skeleton(3);
 
     function load() {
-      A.loadMe().then(function (me) {
+      Promise.all([
+        A.loadMe(),
+        A.get('/api/v1/student/leaves').catch(function () { return null; })
+      ]).then(function (res) {
+        var me = res[0];
+        var leave = res[1];
         me = me || {};
         if (me.student) { me = me.student; } else if (me.profile) { me = me.profile; }
         var name = me.name || '同学';
@@ -41,6 +46,23 @@
           '<a href="#/batch"><span class="mi">' + A.icon('assess') + '</span><span>批次进度</span><em>›</em></a>' +
           '<a href="#/share"><span class="mi">' + A.icon('share') + '</span><span>分享成长</span><em>›</em></a>' +
           '</div></div></div>';
+
+        html += '<div class="card"><div class="card-h"><h2>我的请假</h2></div><div class="card-b" style="padding-top:0">';
+        var leaves = (leave && leave.items) || [];
+        if (!leaves.length) {
+          html += '<p class="tiny" style="padding:10px 0">暂无请假申请（由家长在家长端提交）。</p>';
+        } else {
+          html += leaves.slice(0, 5).map(function (it) {
+            var cls = it.status === 'approved' ? 'ok' : (it.status === 'pending' ? 'warn' : '');
+            return '<div class="between" style="padding:9px 0;border-top:1px solid var(--line)">' +
+              '<span class="tiny">' + A.esc(it.leave_type) + ' · ' + A.esc(it.date_from) +
+              ' 至 ' + A.esc(it.date_to) + '</span>' +
+              '<span class="badge ' + cls + '">' + A.esc(it.status_label) + '</span></div>' +
+              (it.decision_note ? '<p class="tiny" style="padding-bottom:6px">班主任：' +
+                A.esc(it.decision_note) + '</p>' : '');
+          }).join('');
+        }
+        html += '</div></div>';
 
         html += '<div class="card"><div class="card-b">' +
           '<button type="button" class="btn danger block" id="logout">' + A.icon('logout') + '退出登录</button>' +

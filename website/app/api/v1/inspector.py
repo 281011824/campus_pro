@@ -119,7 +119,8 @@ async def inspector_record_student(request: Request):
     try:
         data = inspection.create_record(
             user, category, item_code, class_id=class_id, student_id=student_id,
-            student_no=student_no, note=body.get("note", ""))
+            student_no=student_no, note=body.get("note", ""),
+            event_date=body.get("event_date"))
     except ValueError as exc:
         return _err(400, str(exc))
     return _ok(data)
@@ -141,7 +142,7 @@ async def inspector_record_class(request: Request):
     try:
         data = inspection.create_record(
             user, category, item_code, class_id=class_id,
-            note=body.get("note", ""))
+            note=body.get("note", ""), event_date=body.get("event_date"))
     except ValueError as exc:
         return _err(400, str(exc))
     return _ok(data)
@@ -175,7 +176,7 @@ async def inspector_record_dorm(request: Request):
             user, category, item_code,
             dorm_id=dorm_id if has_dorm_id else None,
             dorm_label=str(dorm_label).strip() if has_dorm_label else None,
-            note=body.get("note", ""))
+            note=body.get("note", ""), event_date=body.get("event_date"))
     except ValueError as exc:
         return _err(400, str(exc))
     return _ok(data)
@@ -183,11 +184,12 @@ async def inspector_record_dorm(request: Request):
 
 @router.get("/inspector/records")
 async def inspector_records(request: Request, date: str = "", category: str = "",
-                            mine: str = "", limit: str = "50"):
-    """按日期 / 类别 / 记录人查询；mine=1 时只看本人。"""
+                            mine: str = "", limit: str = "50", all_dates: str = ""):
+    """按日期 / 类别 / 记录人查询；mine=1 只看本人；all_dates=1 不限日期（本人历史记录）。"""
     user, viewer_category, denied = inspector_auth.inspector_or_401(request)
     if denied:
         return denied
+    any_date = _is_flag(all_dates)
     if date and not _valid_date(date):
         return _err(400, "日期格式应为 YYYY-MM-DD")
     try:
@@ -196,14 +198,17 @@ async def inspector_records(request: Request, date: str = "", category: str = ""
         return _err(400, "数量参数格式错误")
     operator = user if _is_flag(mine) else None
     try:
-        items = inspection.list_records(date or None, category, operator, limit)
+        items = inspection.list_records(date or None, category, operator, limit,
+                                        any_date=any_date)
     except ValueError as exc:
         return _err(400, str(exc))
     is_admin = admins.is_active_admin(user)
     is_deyu = deyu_auth.is_deyu_account(user)
     for it in items:
-        it["can_void"] = inspection.can_void(
+        reason = inspection.void_denied_reason(
             it, user, viewer_category, is_admin, is_deyu)
+        it["can_void"] = not reason
+        it["void_hint"] = reason
     return _ok({"items": items})
 
 

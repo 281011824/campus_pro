@@ -1,21 +1,56 @@
-# -*- coding: utf-8 -*-
-# Python>=3.11
+# =============================================================================
+# campus_pro / website 依赖
+# Python: 3.12  (建议 >=3.11, <3.13)
+# 安装:   cd website && python -m venv .venv && source .venv/bin/activate
+#         pip install -r requirements.txt
+# 启动:   python -m uvicorn app.main:app --host 127.0.0.1 --port 5005
+# =============================================================================
+
+# --- 核心框架 ---
 fastapi==0.129.0
 uvicorn[standard]==0.40.0
-jinja2
+# starlette 是 fastapi 的 ASGI 底层，代码里也直接 import
+starlette==0.52.1
+# pydantic V2（fastapi 强传递依赖，代码里虽不直接 import 也必装）
+pydantic==2.14.4
+pydantic_core==2.50.5
+
+# --- 响应渲染 ---
+# 模板引擎（登录页 Jinja2Templates）
+jinja2==3.1.6
+# 高性能 JSON（main.py ORJSONResponse）
 orjson==3.11.7
+
+# --- 日志 / 配置 / 工具 ---
 loguru==0.7.3
 toollib==2.1.6
-tzdata==2025.3
 python-dotenv==1.2.1
 PyYAML==6.0.3
+tzdata==2025.3
+
+# --- 缓存 ---
 redis==5.2.1
 
-# 数据导入导出
-openpyxl==3.1.5
-python-multipart
-# 座位表 / 寝室表 PDF
-reportlab==5.1.0
+# --- 数据导入导出 ---
+openpyxl==3.1.5           # Excel 导入（admin.py students_import / teachers_import）
+python-multipart==0.0.34  # UploadFile 表单上传（fastapi 必需）
 
-# 测试（TestClient）
-httpx
+# --- 报表输出 ---
+reportlab==5.1.0          # 座位表 / 寝室表 PDF
+
+# --- HTTP 客户端（企微 OAuth 调接口） ---
+httpx==0.28.1
+
+# --- 可选提速 ---
+# uvloop==0.23.0          # macOS/Linux 加速 uvicorn（生产推荐装）
+# watchfiles==1.3.0       # --reload 热重载（开发用）
+
+# =============================================================================
+# 以下为 pip freeze 出的传递依赖，**不需要单独装**，pip 会自动拉齐
+#   annotated-doc, annotated-types, anyio, certifi, charset-normalizer,
+#   click, et_xmlfile, h11, httpcore, httptools, idna, iniconfig, packaging,
+#   pillow, pluggy, typing-inspection, typing_extensions
+# =============================================================================
+# 开发 / 测试（按需装）
+# pytest==9.2.0
+# websockets==17.4        # 仅 E2E 测试脚本用，生产服务端不需要

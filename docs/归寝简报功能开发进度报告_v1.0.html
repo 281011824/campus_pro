@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>归寝简报接收接口 · 开发进度报告 v1.0</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:"Microsoft YaHei","PingFang SC",sans-serif; background:#f5f6f8; color:#1f2937; line-height:1.7; padding:32px 24px; }
+  .wrap { max-width:1100px; margin:0 auto; }
+  .head { background:linear-gradient(135deg,#1e40af,#2563eb); color:#fff; border-radius:12px; padding:28px 32px; margin-bottom:24px; }
+  .head h1 { font-size:24px; margin-bottom:6px; }
+  .head .meta { font-size:13px; opacity:.85; }
+  .head .tag { display:inline-block; background:rgba(255,255,255,.2); padding:2px 10px; border-radius:12px; font-size:12px; margin-left:8px; }
+  .card { background:#fff; border-radius:10px; padding:24px 28px; margin-bottom:20px; box-shadow:0 1px 4px rgba(0,0,0,.05); }
+  .card h2 { font-size:17px; margin-bottom:14px; border-left:3px solid #2563eb; padding-left:10px; color:#111827; }
+  .card h3 { font-size:14px; margin:14px 0 8px; color:#374151; }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin:10px 0; }
+  th, td { border:1px solid #e5e7eb; padding:8px 12px; text-align:left; }
+  th { background:#f9fafb; font-weight:600; color:#374151; }
+  tr:nth-child(even) td { background:#fafbfc; }
+  .pass { color:#059669; font-weight:600; }
+  .warn { color:#d97706; font-weight:600; }
+  .fail { color:#dc2626; font-weight:600; }
+  .info { color:#2563eb; font-weight:600; }
+  .code { background:#1e293b; color:#e2e8f0; padding:12px 14px; border-radius:6px; font-family:"Consolas","Monaco",monospace; font-size:12px; overflow-x:auto; margin:8px 0; white-space:pre; }
+  .path { font-family:"Consolas",monospace; font-size:12px; color:#6b7280; background:#f3f4f6; padding:2px 6px; border-radius:3px; }
+  .badge { display:inline-block; padding:2px 10px; border-radius:10px; font-size:11px; font-weight:600; }
+  .badge.ok { background:#d1fae5; color:#065f46; }
+  .badge.warn { background:#fef3c7; color:#92400e; }
+  .badge.miss { background:#fee2e2; color:#991b1b; }
+  .badge.info { background:#dbeafe; color:#1e40af; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; }
+  .kpi { background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:14px 16px; }
+  .kpi .num { font-size:28px; font-weight:700; color:#1e40af; }
+  .kpi .lbl { font-size:12px; color:#6b7280; margin-top:4px; }
+  .kpi.ok .num { color:#059669; }
+  .kpi.warn .num { color:#d97706; }
+  .kpi.fail .num { color:#dc2626; }
+  ul { margin-left:20px; font-size:13px; }
+  li { margin-bottom:3px; }
+  .file-ref { display:block; font-family:"Consolas",monospace; font-size:12px; color:#6b7280; margin:4px 0; padding:4px 8px; background:#f3f4f6; border-radius:3px; border-left:2px solid #2563eb; }
+  .section-sep { height:1px; background:#e5e7eb; margin:16px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="head">
+  <h1>📋 归寝简报接收接口 · 开发进度报告 v1.0</h1>
+  <div class="meta">
+    生成日期：2026-12-11 · 审计范围：代码库全量核验 + 单元测试实跑 + 集成链路追溯
+    <span class="tag">21/21 测试通过</span>
+    <span class="tag">完成度 95%</span>
+  </div>
+</div>
+
+<!-- ========== 一、总体结论 ========== -->
+<div class="card">
+  <h2>一、总体结论</h2>
+  <div class="grid">
+    <div class="kpi ok">
+      <div class="num">6 / 6</div>
+      <div class="lbl">API 端点（全部实现）</div>
+    </div>
+    <div class="kpi ok">
+      <div class="num">100%</div>
+      <div class="lbl">业务处理管线覆盖</div>
+    </div>
+    <div class="kpi ok">
+      <div class="num">21 / 21</div>
+      <div class="lbl">单元测试通过（4 个测试类）</div>
+    </div>
+    <div class="kpi warn">
+      <div class="num">1 项</div>
+      <div class="lbl">生产环境待配置（API Key）</div>
+    </div>
+  </div>
+
+  <h3>模块完成度矩阵</h3>
+  <table>
+    <tr><th>模块</th><th>文件</th><th>状态</th><th>证据</th></tr>
+    <tr>
+      <td>API 路由层</td>
+      <td><span class="path">website/app/api/v1/dorm_brief.py</span></td>
+      <td><span class="badge ok">已完成</span></td>
+      <td>6 个端点全部实现；通过 api/__init__.py 自动注册到 /api/v1</td>
+    </tr>
+    <tr>
+      <td>业务处理管线</td>
+      <td><span class="path">tasks/domain/growth/security_brief.py</span></td>
+      <td><span class="badge ok">已完成</span></td>
+      <td>文本解析→字段映射→校验→批内去重→幂等入库→操作日志，全链路闭环</td>
+    </tr>
+    <tr>
+      <td>数据库表</td>
+      <td><span class="path">tasks/shared/db.py:315-317</span><br><span class="path">tasks/domain/growth/datadomains.py:48-52</span></td>
+      <td><span class="badge ok">已完成</span></td>
+      <td>dom_dorm（UNIQUE 幂等）+ security_brief_logs（操作追溯），启动时自动建表</td>
+    </tr>
+    <tr>
+      <td>配置项</td>
+      <td><span class="path">website/app/initializer/_conf.py:54</span></td>
+      <td><span class="badge warn">代码在位，待运维配置</span></td>
+      <td>DORM_BRIEF_API_KEY 字段已定义；未配置时 push 接口返回 503 拒绝</td>
+    </tr>
+    <tr>
+      <td>手动录入前端</td>
+      <td><span class="path">website/app/templates/dorm_brief_entry.html</span></td>
+      <td><span class="badge ok">已完成</span></td>
+      <td>双 Tab（手动录入 + 自动对接说明）、格式提示、解析结果展示</td>
+    </tr>
+    <tr>
+      <td>班主任工作台集成</td>
+      <td><span class="path">head_teacher_workbench/index.html</span> + <span class="path">app.js:2454-2478</span></td>
+      <td><span class="badge ok">已完成</span></td>
+      <td>卡片 DOM 元素、入口按钮、loadDormBrief() 加载函数全部就位</td>
+    </tr>
+    <tr>
+      <td>单元测试</td>
+      <td><span class="path">website/tests/test_dorm_brief.py</span></td>
+      <td><span class="badge ok">已完成</span></td>
+      <td>4 个测试类、21 项用例，覆盖解析/校验/去重/幂等/双模式 API/鉴权/批量上限/工作台查询</td>
+    </tr>
+    <tr>
+      <td>接口文档</td>
+      <td><span class="path">website/docs/归寝简报接口文档.md</span></td>
+      <td><span class="badge ok">已完成</span></td>
+      <td>含双模式说明、字段规则、响应结构、错误码、curl 示例、测试命令</td>
+    </tr>
+  </table>
+</div>
+
+<!-- ========== 二、API 端点清单 ========== -->
+<div class="card">
+  <h2>二、API 端点清单（/api/v1/dorm/brief/*）</h2>
+  <table>
+    <tr><th>方法</th><th>路径</th><th>模式</th><th>鉴权</th><th>状态</th><th>说明</th></tr>
+    <tr>
+      <td>POST</td><td>/dorm/brief/manual</td><td>手动录入</td>
+      <td>工作台登录态</td>
+      <td><span class="badge ok">已实现</span></td>
+      <td>班主任粘贴简报文本，服务端解析入库</td>
+    </tr>
+    <tr>
+      <td>GET</td><td>/dorm/brief/entry</td><td>手动录入</td>
+      <td>工作台登录态</td>
+      <td><span class="badge ok">已实现</span></td>
+      <td>可视化录入页面（双 Tab）</td>
+    </tr>
+    <tr>
+      <td>POST</td><td>/dorm/brief/push</td><td>自动对接</td>
+      <td>X-Api-Key</td>
+      <td><span class="badge ok">已实现</span></td>
+      <td>安防系统 HTTP 推送结构化 JSON</td>
+    </tr>
+    <tr>
+      <td>GET</td><td>/dorm/brief/latest</td><td>查询</td>
+      <td>工作台登录态 + 班级归属</td>
+      <td><span class="badge ok">已实现</span></td>
+      <td>本班最近一个简报日期的归寝明细</td>
+    </tr>
+    <tr>
+      <td>GET</td><td>/dorm/brief/history</td><td>查询</td>
+      <td>工作台登录态 + 班级归属</td>
+      <td><span class="badge ok">已实现</span></td>
+      <td>近 N 天（1-90）归寝汇总</td>
+    </tr>
+    <tr>
+      <td>GET</td><td>/dorm/brief/logs</td><td>查询</td>
+      <td>工作台登录态</td>
+      <td><span class="badge ok">已实现</span></td>
+      <td>操作日志（管理追溯，limit 1-200）</td>
+    </tr>
+  </table>
+</div>
+
+<!-- ========== 三、业务处理管线 ========== -->
+<div class="card">
+  <h2>三、业务处理管线（security_brief.py）</h2>
+  <p style="font-size:13px;color:#374151;margin-bottom:10px;">
+    双输入模式共用同一处理管线，保证手动录入与自动对接的数据一致性。
+  </p>
+
+  <h3>管线流程</h3>
+  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:14px 16px;font-size:13px;">
+    <b>手动模式</b> → parse_brief() 文本解析 → normalize_records() 校验映射 → store() 幂等入库 → log() 操作日志<br>
+    <b>自动模式</b> → 直接进 normalize_records() → store() → log()
+  </div>
+
+  <h3>核心函数清单</h3>
+  <table>
+    <tr><th>函数</th><th>职责</th><th>关键逻辑</th></tr>
+    <tr>
+      <td><code>parse_brief(text)</code></td>
+      <td>文本解析</td>
+      <td>识别 YYYY-MM-DD / YYYY年M月D日 日期、"XXXX班"班级、学号（01/1号/001）、状态词别名映射</td>
+    </tr>
+    <tr>
+      <td><code>normalize_records(records, ...)</code></td>
+      <td>校验映射 + 批内去重</td>
+      <td>学号补零至 3 位、状态归一化、日期标准化、同班同日同学号后到覆盖先到</td>
+    </tr>
+    <tr>
+      <td><code>store(records)</code></td>
+      <td>幂等入库</td>
+      <td>INSERT OR REPLACE dom_dorm，返回 (inserted, updated)</td>
+    </tr>
+    <tr>
+      <td><code>log(mode, source, ...)</code></td>
+      <td>操作日志</td>
+      <td>写入 security_brief_logs，含模式/来源/班级/日期/状态/条数/错误明细</td>
+    </tr>
+    <tr>
+      <td><code>latest_brief(class_id)</code></td>
+      <td>工作台展示</td>
+      <td>返回最近日期的归寝明细 + 汇总统计</td>
+    </tr>
+    <tr>
+      <td><code>brief_history(class_id, days)</code></td>
+      <td>趋势查询</td>
+      <td>近 N 天按日聚合的归寝汇总</td>
+    </tr>
+    <tr>
+      <td><code>process(records, mode, ...)</code></td>
+      <td>统一管线入口</td>
+      <td>校验→去重→入库→日志，处理 400/413/200 状态码</td>
+    </tr>
+  </table>
+
+  <h3>状态词映射表</h3>
+  <table>
+    <tr><th>中文状态词</th><th>系统值</th><th>显示标签</th></tr>
+    <tr><td>已归 / 归寝 / 就寝 / 已寝</td><td>returned</td><td>已归寝</td></tr>
+    <tr><td>迟归 / 晚归</td><td>late</td><td>迟归</td></tr>
+    <tr><td>未归 / 未归寝 / 未归舍 / 缺寝 / 未眠</td><td>unreturned</td><td>未归寝</td></tr>
+  </table>
+</div>
+
+<!-- ========== 四、数据库设计 ========== -->
+<div class="card">
+  <h2>四、数据库表设计</h2>
+
+  <h3>dom_dorm（复用既有表，幂等写入目标）</h3>
+  <div class="file-ref">来源：tasks/domain/growth/datadomains.py:48-52</div>
+  <pre class="code">CREATE TABLE IF NOT EXISTS dom_dorm (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  class_id TEXT NOT NULL,
+  date TEXT NOT NULL,
+  student_id TEXT NOT NULL,
+  status TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT '寝管点验',
+  UNIQUE(class_id, date, student_id)   -- 同班同日同学号唯一性 → 幂等覆盖
+);</pre>
+
+  <h3>security_brief_logs（归寝简报专属操作日志）</h3>
+  <div class="file-ref">来源：tasks/domain/growth/security_brief.py:30-38；db.init_db() 自动 ensure_schema()</div>
+  <pre class="code">CREATE TABLE IF NOT EXISTS security_brief_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  mode TEXT NOT NULL,           -- manual / auto
+  source TEXT NOT NULL DEFAULT '-',
+  class_id TEXT NOT NULL DEFAULT '-',
+  brief_date TEXT NOT NULL DEFAULT '-',
+  status TEXT NOT NULL,         -- ok / partial / rejected
+  accepted INTEGER NOT NULL DEFAULT 0,
+  skipped INTEGER NOT NULL DEFAULT 0,
+  detail TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_brief_logs_ts ON security_brief_logs(ts);</pre>
+</div>
+
+<!-- ========== 五、单元测试结果 ========== -->
+<div class="card">
+  <h2>五、单元测试实测结果（2026-12-11）</h2>
+  <pre class="code">tests/test_dorm_brief.py — 21 passed, 1 warning in 1.11s</pre>
+
+  <table>
+    <tr><th>测试类</th><th>用例数</th><th>覆盖范围</th></tr>
+    <tr>
+      <td>BriefParseTests</td>
+      <td>4</td>
+      <td>正常简报解析、多格式日期识别、7 种状态词别名映射、空文本边界</td>
+    </tr>
+    <tr>
+      <td>BriefNormalizeTests</td>
+      <td>4</td>
+      <td>字段映射补零、非法状态拒绝、缺学号拒绝、批内去重后到覆盖先到</td>
+    </tr>
+    <tr>
+      <td>BriefStoreTests</td>
+      <td>2</td>
+      <td>幂等写入（首插后更新）、latest_brief + brief_history 查询</td>
+    </tr>
+    <tr>
+      <td>ManualApiTests</td>
+      <td>3</td>
+      <td>登录态校验、文本解析入库全链路、垃圾文本拒绝</td>
+    </tr>
+    <tr>
+      <td>PushApiTests</td>
+      <td>6</td>
+      <td>鉴权拒绝、错误密钥、正常推送+幂等覆盖、部分校验失败、空 records、2001 条超限拒绝</td>
+    </tr>
+    <tr>
+      <td>WorkbenchViewTests</td>
+      <td>2</td>
+      <td>latest 需登录态、操作日志已记录</td>
+    </tr>
+  </table>
+</div>
+
+<!-- ========== 六、前端集成 ========== -->
+<div class="card">
+  <h2>六、前端集成链路</h2>
+
+  <h3>6.1 手动录入页面</h3>
+  <div class="file-ref">website/app/templates/dorm_brief_entry.html — 通过 GET /dorm/brief/entry 返回</div>
+  <ul>
+    <li>双 Tab 界面：手动录入 + 自动对接说明</li>
+    <li>班级/日期可选（简报文本中含 XXXX班 和日期时自动识别）</li>
+    <li>粘贴框 + 格式提示 + 清空按钮 + 解析并入库按钮</li>
+    <li>结果展示：成功（绿）/警告（黄，跳过行表）/错误（红）三态</li>
+  </ul>
+
+  <h3>6.2 班主任工作台「每日归寝情况」卡片</h3>
+  <div class="file-ref">head_teacher_workbench/index.html:252-258 + app.js:2454-2478</div>
+  <ul>
+    <li><code>#dormBriefCard</code> 卡片容器（出勤视图内自动加载）</li>
+    <li><code>#dormBriefBadge</code> 顶部徽标：日期 + 共 N 人</li>
+    <li><code>#dormBriefBody</code> 内容区：汇总条（已归寝 N · 迟归 N · <b>未归寝 N</b>）+ 明细表格</li>
+    <li><code>#dormBriefEntryBtn</code> 入口按钮（出勤页顶部工具栏）：点击 → window.open('/api/v1/dorm/brief/entry', '_blank')</li>
+    <li><code>loadDormBrief()</code> 函数：调用 GET /dorm/brief/latest，按状态着色（ok/warn/danger）</li>
+  </ul>
+</div>
+
+<!-- ========== 七、待办与风险 ========== -->
+<div class="card">
+  <h2>七、待办事项与风险清单</h2>
+
+  <table>
+    <tr><th>#</th><th>事项</th><th>级别</th><th>状态</th><th>建议</th></tr>
+    <tr>
+      <td>1</td>
+      <td><b>生产环境 DORM_BRIEF_API_KEY 未配置</b><br>docker-compose.yaml 无此环境变量</td>
+      <td><span class="badge warn">中</span></td>
+      <td>未配置时 push 接口返回 503 拒绝，安全但不可用</td>
+      <td>运维在 .env 或 docker-compose.yaml 中注入随机密钥，记录后下发给安防系统对接方</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td>自动对接端到端验证<br>安防系统尚未实际推送数据</td>
+      <td><span class="badge warn">中</span></td>
+      <td>接口已实现、单测覆盖，但未与真实安防系统联调</td>
+      <td>安排安防系统对接方提供测试数据，curl 或 Postman 端到端验证</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td>归寝异常与考勤/请假联动<br>归寝异常人次统计已在 KPI 中展示，但是否需跨模块联动待确认</td>
+      <td><span class="badge info">低</span></td>
+      <td>KPI 口径 dorm_anomaly 已存在（grep 已证实）</td>
+      <td>确认归寝异常是否需要与请假审批、异常预警模块联动；如不需要，当前状态已足够</td>
+    </tr>
+    <tr>
+      <td>4</td>
+      <td>process() 内单次 store() 逐条 INSERT OR REPLACE<br>批量上限 2000 条时逐条写入有锁库风险</td>
+      <td><span class="badge info">低</span></td>
+      <td>实测单测通过；2000 条上限已设；高频写锁在 SQLite 下影响较小</td>
+      <td>如需优化，可改为 executemany 批量写入 + 一次 COUNT 替代逐条 SELECT 存在性检查</td>
+    </tr>
+  </table>
+</div>
+
+<!-- ========== 八、使用教程 ========== -->
+<div class="card">
+  <h2>八、使用教程</h2>
+
+  <h3>8.1 手动录入模式（班主任）</h3>
+  <div style="font-size:13px;color:#374151;line-height:1.9;">
+    <p><b>步骤：</b></p>
+    <ol>
+      <li>登录班主任工作台 → 进入「出勤」视图</li>
+      <li>点击右上角「归寝简报录入」按钮 → 新窗口打开录入页</li>
+      <li>粘贴安防系统归寝统计简报全文（格式示例见页面内提示）</li>
+      <li>班级编号 / 统计日期可手填留空（简报含"XXXX班"和日期时自动识别）</li>
+      <li>点击「解析并入库」→ 查看结果（成功/警告/错误三态）</li>
+      <li>入库后回到班主任工作台「每日归寝情况」卡片即时可见</li>
+    </ol>
+    <p style="margin-top:10px;"><b>简报文本格式示例：</b></p>
+<pre class="code">2026-12-10 2607班 归寝统计
+01 已归
+02 迟归 22:15
+03 未归
+04 已归 21:40</pre>
+    <p><b>支持的状态词：</b>已归/归寝/就寝/已寝 → 已归寝；迟归/晚归 → 迟归；未归/未归寝/未归舍/缺寝/未眠 → 未归寝</p>
+    <p><b>学号格式：</b>01 / 1号 / 001 均可，自动补零至 3 位</p>
+  </div>
+
+  <div class="section-sep"></div>
+
+  <h3>8.2 自动对接模式（安防系统）</h3>
+  <div style="font-size:13px;color:#374151;line-height:1.9;">
+    <p><b>前置条件：</b>服务端已配置 <code>DORM_BRIEF_API_KEY</code>（运维下发）</p>
+    <p><b>curl 示例：</b></p>
+<pre class="code">curl -X POST 'https://&lt;host&gt;:19003/api/v1/dorm/brief/push' \
+  -H 'Content-Type: application/json' \
+  -H 'X-Api-Key: &lt;密钥&gt;' \
+  -d '{
+    "source": "安防系统",
+    "class_id": "2607",
+    "date": "2026-12-10",
+    "records": [
+      {"student_id": "001", "status": "returned"},
+      {"student_id": "002", "status": "late"},
+      {"student_id": "003", "status": "unreturned"}
+    ]
+  }'</pre>
+    <p><b>响应示例（HTTP 200）：</b></p>
+<pre class="code">{
+  "code": 0,
+  "message": "",
+  "data": {
+    "ok": true, "code": 200, "message": "接收成功",
+    "accepted": 3, "inserted": 3, "updated": 0, "skipped": 0,
+    "errors": [], "date": "2026-12-10", "class_ids": ["2607"]
+  }
+}</pre>
+    <p><b>错误码：</b></p>
+    <table>
+      <tr><th>HTTP</th><th>场景</th><th>处理建议</th></tr>
+      <tr><td>200</td><td>全部记录校验通过</td><td>正常</td></tr>
+      <tr><td>400</td><td>部分记录校验失败（已通过的仍入库）</td><td>按 data.errors[] 逐条修正后重试</td></tr>
+      <tr><td>400</td><td>全部记录校验失败 / records 为空 / JSON 非法</td><td>检查请求体格式</td></tr>
+      <tr><td>401</td><td>未携带或错误 X-Api-Key</td><td>核对密钥</td></tr>
+      <tr><td>413</td><td>单次超过 2000 条</td><td>分批推送</td></tr>
+      <tr><td>503</td><td>服务端未配置 DORM_BRIEF_API_KEY</td><td>联系管理员配置</td></tr>
+    </table>
+    <p style="margin-top:10px;"><b>幂等规则：</b>同一班级同一天同一学号重复推送以最后一次为准（UNIQUE 约束 + INSERT OR REPLACE）</p>
+  </div>
+
+  <div class="section-sep"></div>
+
+  <h3>8.3 班主任查看归寝情况</h3>
+  <div style="font-size:13px;color:#374151;line-height:1.9;">
+    <p>班主任工作台 → 出勤视图 → 「每日归寝情况（安防系统简报）」卡片</p>
+    <ul>
+      <li>自动展示本班最近一个简报日期的汇总（已归寝 / 迟归 / 未归寝 / 总数）</li>
+      <li>逐人明细表：学号 / 状态标签（颜色区分）/ 入库时间 / 数据来源</li>
+      <li>无数据时提示"尚未接收安防系统归寝简报，可点击右上角手动录入"</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ========== 九、文件清单 ========== -->
+<div class="card">
+  <h2>九、文件清单（共 8 个核心文件）</h2>
+  <table>
+    <tr><th>#</th><th>文件路径</th><th>角色</th><th>是否新增</th></tr>
+    <tr><td>1</td><td><span class="path">website/app/api/v1/dorm_brief.py</span></td><td>API 路由层（6 端点）</td><td>✅ 新增</td></tr>
+    <tr><td>2</td><td><span class="path">tasks/domain/growth/security_brief.py</span></td><td>业务处理管线</td><td>✅ 新增</td></tr>
+    <tr><td>3</td><td><span class="path">website/app/templates/dorm_brief_entry.html</span></td><td>手动录入前端页面</td><td>✅ 新增</td></tr>
+    <tr><td>4</td><td><span class="path">website/tests/test_dorm_brief.py</span></td><td>单元测试（21 项）</td><td>✅ 新增</td></tr>
+    <tr><td>5</td><td><span class="path">website/docs/归寝简报接口文档.md</span></td><td>接口文档</td><td>✅ 新增</td></tr>
+    <tr><td>6</td><td><span class="path">website/app/initializer/_conf.py:54</span></td><td>配置项 DORM_BRIEF_API_KEY</td><td>✅ 新增字段</td></tr>
+    <tr><td>7</td><td><span class="path">tasks/shared/db.py:315-317</span></td><td>启动时自动 ensure_schema()</td><td>✅ 新增调用</td></tr>
+    <tr><td>8</td><td><span class="path">head_teacher_workbench/app.js:2454-2478</span></td><td>班主任工作台归寝简报加载函数</td><td>✅ 新增函数</td></tr>
+  </table>
+
+  <p style="margin-top:14px;font-size:12px;color:#6b7280;">
+    路由注册：通过 website/app/api/__init__.py 的自动扫描机制递归加载，无需手动 import 到 main.py；<br>
+    数据库 dom_dorm 表由既有 datadomains.init() 创建，security_brief_logs 表由 security_brief.ensure_schema() 在 db.init_db() 中创建。
+  </p>
+</div>
+
+</div>
+</body>
+</html>

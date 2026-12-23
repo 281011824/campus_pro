@@ -20,6 +20,8 @@ import sqlite3
 from datetime import date, datetime, timedelta, timezone
 
 from tasks.shared import db
+from tasks.domain.collaboration import family_share
+from tasks.domain.growth import exam_scores
 
 # ---------------------------------------------------------------- 业务异常
 class PortalError(Exception):
@@ -1374,3 +1376,119 @@ def parent_profile(binding):
 
 def parent_todos(binding):
     return todos(binding["class_id"], binding["student_id"])
+
+
+# ---------------------------------------------------------------- 家校分享（家长角色）
+# 家长不建账号：学生生成 6 位实时码 → 家长凭码登录 → 只读分享流与授权范围内容。
+def issue_family_code(student, minutes=None, scopes=None):
+    return family_share.issue_code(student["class_id"], student["student_id"],
+                                   minutes, scopes)
+
+
+def family_codes(student):
+    return {"scopes": [{"key": k, "label": v} for k, v in family_share.SCOPES.items()],
+            "items": family_share.list_codes(student["student_id"])}
+
+
+def revoke_family_code(student, code_id):
+    return family_share.revoke_code(student["student_id"], code_id)
+
+
+def add_family_note(student, title, content):
+    return family_share.add_item(student["class_id"], student["student_id"], "student",
+                                 student["student_id"], _mask_name(student.get("name")),
+                                 "note", title, content)
+
+
+def delete_family_note(student, item_id):
+    return family_share.revoke_item(item_id, "student", student_id=student["student_id"])
+
+
+def family_share_items(student):
+    """学生视角：班主任分享给我的 + 我发出的自定义分享 + 待我同意的成绩申请。"""
+    items = family_share.list_items(student["student_id"], viewer="student")
+    return {
+        "items": items,
+        "pending_score_requests": family_share.list_score_requests(
+            student_id=student["student_id"], status="pending_student"),
+        "score_access": family_share.score_access(student["student_id"]),
+    }
+
+
+def hide_family_item(student, item_id, hidden=True):
+    status = "hidden" if hidden else "visible"
+    return family_share.set_item_status(student["student_id"], item_id, status)
+
+
+def family_visits(student):
+    return {"items": family_share.list_views(student["student_id"])}
+
+
+def score_requests(student):
+    return {"items": family_share.list_score_requests(student_id=student["student_id"])}
+
+
+def decide_score_request(student, request_id, approve, note=""):
+    return family_share.student_decide(request_id, bool(approve),
+                                       student["student_id"], note)
+
+
+def revoke_score_authorization(student, request_id):
+    return family_share.revoke_score_grant(request_id, student_id=student["student_id"])
+
+
+def parent_feed(grant, category="", page=1, size=20):
+    """家长分享流：学生自定义 + 班主任发布；按来源 / 类别筛选。"""
+    items = family_share.list_items(grant["student_id"], viewer="parent",
+                                    category=category, limit=200)
+    try:
+        page = max(1, int(page or 1))
+        size = max(1, min(50, int(size or 20)))
+    except (TypeError, ValueError):
+        page, size = 1, 20
+    total = len(items)
+    return {
+        "items": items[(page - 1) * size: page * size],
+        "total": total, "page": page, "size": size,
+        "scopes": grant.get("scopes", []),
+        "score_access": family_share.score_access(grant["student_id"]),
+        "score_request": family_share.latest_score_request(grant["student_id"]),
+    }
+
+
+def parent_child(grant):
+    """家长首页：脱敏身份 + 本周概况（不含学号 / 全名 / 电话 / 原始作答）。"""
+    student = parent_student(grant)
+    if not student:
+        raise NotFound("学生不存在")
+    cls = db.q("SELECT name, grade, major FROM classes WHERE class_id=?",
+               (str(grant["class_id"]),), one=True)
+    data = home(grant["class_id"], grant["student_id"],
+                student.get("student_no") or student["student_id"], student["name"])
+    return {
+        "child": {"name": _mask_name(student["name"]),
+                  "class_name": (cls["name"] if cls else str(grant["class_id"])),
+                  "grade": (cls["grade"] if cls else ""),
+                  "major": (cls["major"] if cls else "")},
+        "week": {"moral": data["moral"], "attendance": data["attendance"],
+                 "homework": data["homework"], "growth": data["growth"]},
+        "scopes": grant.get("scopes", []),
+        "score_access": family_share.score_access(grant["student_id"]),
+        "score_request": family_share.latest_score_request(grant["student_id"]),
+    }
+
+
+def parent_scores(grant):
+    """成绩查看：必须已获「家长申请 + 班主任确认 + 学生同意」的限时授权。"""
+    if not family_share.score_access(grant["student_id"]):
+        raise Forbidden("成绩查看需经班主任确认与学生同意")
+    return exam_scores.student_summary(grant["class_id"], grant["student_id"])
+
+
+def parent_request_scores(grant, reason=""):
+    """家长提出成绩查看申请，进入「待班主任确认」。"""
+    if family_share.score_access(grant["student_id"]):
+        return {"status": "approved", "status_label": "已授权"}
+    return family_share.create_score_request(
+        grant["class_id"], grant["student_id"],
+        grant.get("binding_id") or grant.get("code_id") or "", "家长", reason)

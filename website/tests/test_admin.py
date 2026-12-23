@@ -147,7 +147,7 @@ def test_duplicate_student_key_rejected(admin_client):
 def test_class_delete_blocked_when_referenced(admin_client):
     c = admin_client
     c.post("/api/v1/admin/classes", json={"class_id": "3001", "name": "3001班"})
-    c.post("/api/v1/admin/students", json={"class_id": "3001", "student_id": "S2", "name": "丙"})
+    c.post("/api/v1/admin/students", json={"class_id": "3001", "student_id": "S2", "name": "丙", "gender": "男"})
     r = c.delete("/api/v1/admin/classes/3001")
     assert r.status_code == 400
     # 学生数据未被破坏
@@ -162,7 +162,8 @@ def test_dorm_delete_blocked_when_occupied(admin_client):
     c.post("/api/v1/admin/classes", json={"class_id": "3002", "name": "3002班"})
     r = c.post("/api/v1/admin/dorms", json={"building": "1号楼", "room_no": "9901", "gender": "男", "capacity": 6})
     assert r.status_code == 200, r.text
-    c.post("/api/v1/admin/students", json={"class_id": "3002", "student_id": "S3", "name": "丁", "dorm": "9901"})
+    c.post("/api/v1/admin/students", json={"class_id": "3002", "student_id": "S3", "name": "丁",
+                                          "gender": "男", "dorm": "9901"})
     did = r.json()["data"]["id"]
     blocked = c.delete(f"/api/v1/admin/dorms/{did}")
     assert blocked.status_code == 400
@@ -236,8 +237,8 @@ def test_self_lock_guards_reject(admin_client):
 def test_student_account_generate_and_reset(admin_client):
     c = admin_client
     c.post("/api/v1/admin/classes", json={"class_id": "3003", "name": "3003班"})
-    c.post("/api/v1/admin/students", json={"class_id": "3003", "student_id": "SA1", "name": "学生甲"})
-    c.post("/api/v1/admin/students", json={"class_id": "3003", "student_id": "SA2", "name": "学生乙"})
+    c.post("/api/v1/admin/students", json={"class_id": "3003", "student_id": "SA1", "name": "学生甲", "gender": "男"})
+    c.post("/api/v1/admin/students", json={"class_id": "3003", "student_id": "SA2", "name": "学生乙", "gender": "女"})
     r = c.post("/api/v1/admin/accounts/students/generate", json={"class_id": "3003"})
     assert r.status_code == 200
     assert r.json()["data"]["generated"] == 2

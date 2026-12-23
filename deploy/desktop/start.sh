@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 台式机（无 root 权限）常驻启动：redis 6381 + uvicorn 10.66.0.4:5005 + worker
+# 台式机（无 root 权限）常驻启动：redis 6381 + uvicorn 10.66.0.4:5004 + worker
 set -e
 DEST=/opt/campus_pro
 mkdir -p "$DEST/logs" "$DEST/runtime"
@@ -9,13 +9,13 @@ if ! pgrep -f 'redis-server --port 6381' >/dev/null; then
     --maxmemory 256mb --maxmemory-policy noeviction >> "$DEST/logs/redis.log" 2>&1 < /dev/null &
   sleep 1
 fi
-if ! pgrep -f 'campus_pro/website/.venv/bin/python -m uvicorn' >/dev/null; then
+if ! pgrep -f 'uvicorn app.main:app.*5004' >/dev/null; then
   cd "$DEST/website"
   setsid nohup "$DEST/website/.venv/bin/python" -m uvicorn app.main:app \
-    --host 10.66.0.4 --port 5005 --workers 2 --proxy-headers --forwarded-allow-ips 10.66.0.1 \
+    --host 10.66.0.4 --port 5004 --workers 2 --proxy-headers --forwarded-allow-ips 10.66.0.1 \
     >> "$DEST/logs/website.log" 2>&1 < /dev/null &
 fi
-if ! pgrep -f 'campus_pro/website/.venv/bin/python -m tasks.interfaces.worker' >/dev/null; then
+if ! pgrep -f 'tasks.interfaces.worker' >/dev/null; then
   cd "$DEST"
   setsid nohup "$DEST/website/.venv/bin/python" -m tasks.interfaces.worker \
     >> "$DEST/logs/worker.log" 2>&1 < /dev/null &

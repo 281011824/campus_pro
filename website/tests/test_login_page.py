@@ -45,9 +45,9 @@ def test_login_page_uses_local_lightweight_assets():
     response = CLIENT.get("/api/v1/login")
     assert response.status_code == 200
     text = response.text
-    assert "班主任工作台" in text
+    assert "智慧校园工作台" in text
     assert "京山市中等职业技术学校" in text
-    assert "用户登录" in text
+    assert "统一登录" in text
     assert "/static/vendor/bootstrap/bootstrap.min.css" in text
     assert "/static/vendor/jquery/jquery.min.js" in text
     assert "/static/login/style.css" in text

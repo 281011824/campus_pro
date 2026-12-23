@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """德育工作台独立后台的业务路由；HTTP 与 Redis 传输由调用方负责。"""
 from tasks.domain import models
+from tasks.domain.academic import timetable
 from tasks.domain.collaboration import (federation, space)
 from tasks.domain.growth import (datadomains, growth)
 from tasks.domain.identity import (access, org)
@@ -553,6 +554,34 @@ def route(method, path, q, b):
                 "llm_enabled": config.LLM_ENABLED}
     if path == "/api/v1/wecom/outbox" and method == "GET":
         return {"mode": config.WECOM_MODE, "messages": wecom.outbox(int(q.get("limit", 30)))}
+
+    # ---------------- 课堂天地 · 班主任只读查看本班课程表
+    if path == "/api/v1/timetable/class-view" and method == "GET":
+        ctx = full_ctx(q.get("session_id", ""))
+        cid = q.get("class_id") or (ctx.get("class_ids") or [None])[0]
+        if not cid:
+            raise ApiError(400, "class_required", "当前会话未绑定班级，请先在账号绑定中确认")
+        # 权限：只能看自己所带班的课表
+        my_classes = set(ctx.get("class_ids") or [])
+        if my_classes and cid not in my_classes:
+            raise ApiError(403, "class_forbidden", "仅本班班主任可查看本班课程表")
+        from tasks.domain.growth.exam_scores import current_term as _cur_term
+        term = q.get("term") or _cur_term()
+        class_row = db.q("SELECT name FROM classes WHERE class_id=?", (str(cid),), one=True)
+        class_name = str((class_row or {}).get("name") or cid)
+        return {
+            "class_id": str(cid),
+            "class_name": class_name,
+            "term": term,
+            "terms": [term],
+            "weekdays": list(timetable.WEEKDAYS),
+            "periods": timetable.list_periods(term),
+            "teaching_periods": timetable.teaching_periods(term),
+            "period_kinds": [{"v": k, "t": v} for k, v in timetable.KINDS.items()],
+            "slots": timetable.list_slots(str(cid), term),
+            "view_mode": "readonly",
+            "note": "课堂天地为只读视图，课表由教务处统一排定后下发",
+        }
 
     # 说明：/api/v1/wecom/callback 的 GET/POST 在 do_GET / do_POST 中单独处理
     # （URL 验证须返回明文 echostr，消息回调须返回加密 XML，均不能包 JSON）。

@@ -1,0 +1,218 @@
+/* 班主任工作台 · 出勤统计（政务风 · 考勤治理台账）
+   与 app.css 共用 --red / --gold / --paper 等变量，不改变全局主题。 */
+
+/* ---------- 顶部题头 ---------- */
+.att-hero{
+  position:relative;overflow:hidden;
+  display:flex;align-items:flex-end;justify-content:space-between;gap:22px;flex-wrap:wrap;
+  padding:22px 26px 20px;margin-bottom:14px;border-radius:8px;
+  color:#F7F2E8;
+  background:
+    radial-gradient(720px 220px at 88% -30%, rgba(201,168,76,.20), transparent 62%),
+    radial-gradient(420px 200px at 8% 130%, rgba(201,168,76,.10), transparent 60%),
+    linear-gradient(150deg,#2D0606 0%,#4A0C0C 58%,#5D1111 100%);
+  border:1px solid #3A0909;
+  box-shadow:0 6px 22px rgba(74,12,12,.18);
+}
+.att-hero::after{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:.10;
+  background-image:
+    repeating-linear-gradient(0deg, transparent 0 27px, rgba(201,168,76,.55) 27px 28px),
+    repeating-linear-gradient(90deg, transparent 0 27px, rgba(201,168,76,.35) 27px 28px);
+  mask-image:linear-gradient(105deg, transparent 55%, #000 100%);
+}
+.att-hero-text{position:relative;z-index:1;min-width:260px}
+.att-kicker{
+  font-size:10px;letter-spacing:.28em;color:#E0C57C;font-weight:600;
+  text-transform:uppercase;margin-bottom:8px;
+}
+.att-hero h2{
+  margin:0;font-size:27px;line-height:1.2;letter-spacing:.10em;font-weight:600;
+  font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;
+}
+.att-hero h2::after{
+  content:"";display:block;width:56px;height:2px;margin-top:10px;
+  background:linear-gradient(90deg,#C9A84C,rgba(201,168,76,.15));
+}
+.att-hero p{margin:9px 0 0;font-size:12.5px;color:rgba(247,242,232,.66);max-width:620px}
+
+.att-controls{
+  position:relative;z-index:1;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  background:rgba(255,255,255,.07);border:1px solid rgba(201,168,76,.26);
+  padding:8px 12px;border-radius:6px;backdrop-filter:blur(2px);
+}
+.att-seg{display:inline-flex;border:1px solid rgba(201,168,76,.40);border-radius:4px;overflow:hidden}
+.att-seg button{
+  border:0;background:transparent;color:rgba(247,242,232,.76);
+  font-size:12.5px;padding:6px 15px;cursor:pointer;letter-spacing:.04em;
+  transition:background .15s,color .15s;
+}
+.att-seg button + button{border-left:1px solid rgba(201,168,76,.28)}
+.att-seg button:hover{background:rgba(201,168,76,.12);color:#fff}
+.att-seg button.on{background:#C9A84C;color:#3A0A0A;font-weight:600}
+.att-month{
+  background:rgba(255,255,255,.94);color:#2D0606;border:1px solid rgba(201,168,76,.5);
+  border-radius:4px;padding:5px 8px;font-size:12.5px;min-width:116px;cursor:pointer;
+}
+.att-range{font-size:11.5px;color:rgba(247,242,232,.62);letter-spacing:.02em;white-space:nowrap}
+
+/* ---------- KPI ---------- */
+.att-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.att-kpi{
+  background:var(--card);border:1px solid var(--line);border-left:3px solid var(--gold);
+  border-radius:6px;padding:14px 16px 12px;position:relative;overflow:hidden;
+  box-shadow:0 1px 3px rgba(74,12,12,.04);
+}
+.att-kpi::after{
+  content:"";position:absolute;right:-18px;top:-18px;width:64px;height:64px;border-radius:50%;
+  background:radial-gradient(circle,rgba(201,168,76,.14),transparent 70%);
+}
+.att-kpi-label{font-size:12px;color:var(--sub);letter-spacing:.06em}
+.att-kpi-value{
+  margin:6px 0 2px;font-size:30px;line-height:1.05;font-weight:600;color:var(--red);
+  font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;letter-spacing:.01em;
+}
+.att-kpi-note{font-size:11.5px;color:var(--muted);min-height:17px}
+.att-kpi.ok{border-left-color:var(--ok)}
+.att-kpi.ok .att-kpi-value{color:var(--ok)}
+.att-kpi.danger{border-left-color:var(--danger)}
+.att-kpi.danger .att-kpi-value{color:var(--danger)}
+.att-kpi.warn{border-left-color:var(--warn)}
+.att-kpi.warn .att-kpi-value{color:var(--warn)}
+
+/* ---------- 图表区 ---------- */
+.att-grid{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(300px,.88fr);
+  gap:14px;align-items:stretch}
+.att-grid .card{margin-bottom:14px}
+.att-grid-even{grid-template-columns:minmax(0,.92fr) minmax(0,1.28fr)}
+.att-card-trend .card-body{padding:10px 12px 4px}
+.att-card-donut .card-body{padding:12px 14px}
+.att-legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--sub)}
+.att-legend span{display:inline-flex;align-items:center;gap:5px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:0 0 8px}
+.dot-lm{background:#C9A84C}
+.dot-ln{background:#9A6B2F}
+.dot-ab{background:#B03A2E}
+.dot-rate{background:#2E7D5B}
+
+.att-chart-wrap{width:100%;overflow:hidden}
+.att-svg{width:100%;height:auto;display:block}
+.att-axis{font-size:10px;fill:#9A9386;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+.att-mark-lm{fill:#C9A84C}
+.att-mark-ln{fill:#9A6B2F}
+.att-mark-ab{fill:#B03A2E}
+.att-svg rect{transition:opacity .15s}
+.att-svg rect:hover{opacity:.78}
+
+.att-donut{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.att-donut-svg{width:168px;max-width:46%;height:auto;flex:0 0 auto}
+.att-donut-num{
+  font-size:30px;font-weight:600;fill:var(--red);
+  font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;
+}
+.att-donut-cap{font-size:11px;fill:#9A9386;letter-spacing:.08em}
+.att-donut-legend{flex:1 1 150px;min-width:150px;display:flex;flex-direction:column;gap:7px}
+.att-donut-row{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px;
+  font-size:12px;color:var(--ink);border-bottom:1px dashed var(--line-soft);padding-bottom:6px}
+.att-donut-row span{display:inline-flex;align-items:center;gap:6px;color:var(--sub)}
+.att-donut-row b{font-weight:600}
+.att-donut-row em{font-style:normal;font-size:11px;color:var(--muted);min-width:34px;text-align:right}
+
+.att-empty{padding:34px 16px;text-align:center;color:var(--muted);font-size:12.5px;
+  background:
+    repeating-linear-gradient(135deg, transparent 0 10px, rgba(201,168,76,.05) 10px 20px);
+}
+
+/* ---------- 重点关注 ---------- */
+.att-rank-head{
+  display:grid;grid-template-columns:44px 1fr auto;gap:8px;padding:8px 16px;
+  font-size:11px;color:var(--muted);background:#FDFBF6;border-bottom:1px solid var(--line-soft);
+}
+.att-rank-legend{display:inline-flex;align-items:center;gap:5px}
+.att-rank{display:flex;flex-direction:column}
+.att-rank-row{
+  display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:8px;
+  padding:10px 16px;border:0;border-bottom:1px solid var(--line-soft);background:transparent;
+  width:100%;text-align:left;cursor:pointer;font:inherit;transition:background .15s;
+}
+.att-rank-row:hover{background:#FBF6EA}
+.att-rank-row:last-child{border-bottom:0}
+.att-rank-no{
+  width:22px;height:22px;border-radius:3px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:600;color:#7A5A10;background:var(--gold-soft);
+  font-family:"Songti SC","STSong",serif;
+}
+.att-rank-row:nth-child(1) .att-rank-no{background:#C9A84C;color:#fff}
+.att-rank-row:nth-child(2) .att-rank-no{background:#D9C078;color:#fff}
+.att-rank-row:nth-child(3) .att-rank-no{background:#E7D5A3;color:#6B4E08}
+.att-rank-main{min-width:0}
+.att-rank-name{display:flex;align-items:baseline;gap:6px;font-size:13px;color:var(--ink);font-weight:600}
+.att-rank-name em{font-style:normal;font-size:11px;color:var(--muted);font-weight:400}
+.att-rank-bar{display:block;height:5px;margin-top:6px;border-radius:3px;background:#F0EBE1;overflow:hidden}
+.att-rank-bar i{display:block;height:100%;border-radius:3px;
+  background:linear-gradient(90deg,#C9A84C,#B03A2E);transition:width .4s ease}
+.att-rank-nums{display:inline-flex;gap:5px}
+.att-rank-nums b{
+  min-width:24px;text-align:center;font-size:11.5px;font-weight:600;padding:2px 4px;border-radius:3px;
+}
+.att-rank-nums .n-lm{color:#8A6A1F;background:#FBF3DF}
+.att-rank-nums .n-ln{color:#6E4A16;background:#F5EBDC}
+.att-rank-nums .n-ab{color:#B03A2E;background:#FBEAE8}
+
+/* ---------- 异常明细 ---------- */
+.att-records{max-height:430px;overflow:auto}
+.att-rec-filter{
+  padding:9px 16px;font-size:12px;color:var(--sub);background:#FDFBF6;
+  border-bottom:1px solid var(--line-soft);display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+}
+.att-table{width:100%;border-collapse:collapse}
+.att-table th{
+  position:sticky;top:0;z-index:1;text-align:left;font-size:11.5px;font-weight:500;color:var(--muted);
+  background:#FDFBF6;border-bottom:1px solid var(--line);padding:8px 12px;
+}
+.att-table td{padding:9px 12px;border-bottom:1px solid var(--line-soft);font-size:12.5px;vertical-align:middle}
+.att-table tr:hover td{background:#FCF9F1}
+.att-sub{color:var(--muted);font-size:11px;margin-left:6px}
+.att-tag{display:inline-block;padding:2px 8px;border-radius:3px;font-size:11px;font-weight:500}
+.att-tag.lm{color:#8A6A1F;background:#FBF3DF;border:1px solid #EFE2BC}
+.att-tag.ln{color:#6E4A16;background:#F5EBDC;border:1px solid #E8D6BC}
+.att-tag.ab{color:#B03A2E;background:#FBEAE8;border:1px solid #F2CFCB}
+.att-more{text-align:center;color:var(--muted);font-size:11.5px;padding:10px}
+
+/* ---------- 登记表单 ---------- */
+.att-mark-card{border-top:2px solid var(--gold)}
+.att-form{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:12px;align-items:end}
+.att-form label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--sub)}
+.att-form select,.att-form input{
+  border:1px solid var(--line);border-radius:4px;padding:7px 9px;font:inherit;font-size:12.5px;
+  background:#fff;color:var(--ink);min-height:36px;
+}
+.att-form select:focus,.att-form input:focus{
+  outline:none;border-color:#C9A84C;box-shadow:0 0 0 2px rgba(201,168,76,.18);
+}
+.att-form-actions{display:flex;gap:8px}
+.att-note-inline{margin:10px 0 0;font-size:11.5px;color:var(--muted)}
+
+.att-foot{
+  margin:4px 2px 0;padding:10px 14px;font-size:11.5px;line-height:1.7;color:var(--muted);
+  border-left:2px solid var(--gold-soft);background:#FBF8F0;border-radius:0 4px 4px 0;
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width:1180px){
+  .att-grid,.att-grid-even{grid-template-columns:1fr}
+  .att-kpis{grid-template-columns:repeat(2,1fr)}
+  .att-form{grid-template-columns:1fr 1fr}
+  .att-form-actions{grid-column:1 / -1}
+}
+@media (max-width:720px){
+  .att-hero{padding:18px;align-items:flex-start}
+  .att-hero h2{font-size:23px}
+  .att-controls{width:100%;justify-content:space-between}
+  .att-range{width:100%;white-space:normal}
+  .att-kpi-value{font-size:25px}
+  .att-rank-row{grid-template-columns:36px 1fr;row-gap:6px}
+  .att-rank-nums{grid-column:2;justify-self:start}
+  .att-form{grid-template-columns:1fr}
+  .att-donut-svg{max-width:60%}
+}

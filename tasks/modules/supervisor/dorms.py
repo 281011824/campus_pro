@@ -25,6 +25,17 @@ CREATE INDEX IF NOT EXISTS idx_dorms_status ON dorms(status);
 
 GENDERS = ("", "男", "女")
 
+# ---------------------------------------------------------------- 政教处楼层剖面 · 楼栋/层数/每层寝室数规则
+# 3/4 号楼男寝、5/6 号楼女寝；1 层 27 间，2-6 层各 28 间。
+BOARDING_BUILDINGS = ("3", "4", "5", "6")
+BOARDING_FLOORS = ("1", "2", "3", "4", "5", "6")
+BOARDING_GENDER = {"3": "男", "4": "男", "5": "女", "6": "女"}
+
+
+def rooms_per_floor(floor):
+    """1 层 27 间；2-6 层各 28 间。"""
+    return 27 if str(floor or "").strip() == "1" else 28
+
 
 def init():
     c = db.connect()
@@ -164,6 +175,56 @@ def delete(dorm_id):
     return True
 
 
+def parse_room_no(s):
+    """把 "3101" 形式四位数房号拆成楼栋/楼层/房号。
+
+    第一位楼栋、第二位楼层、后两位房号（如 3101 = 3号楼1层01室）。
+    只识别 3/4/5/6 号楼；失败返回 None。
+    """
+    s = str(s or "").strip()
+    if len(s) == 4 and s.isdigit():
+        b, f, r = s[0], s[1], s[2:]
+        if b in BOARDING_BUILDINGS and f in BOARDING_FLOORS:
+            return {
+                "building": b,
+                "floor": f,
+                "room": r,
+                "seq": int(r),
+                "room_no": s,
+            }
+    return None
+
+
+def ensure_room(room_no, capacity=6):
+    """确保该房号已登记于 dorms 字典表；未登记则按楼栋规则补建。
+
+    幂等：已登记返回现记录（含 label）。返回带 label 的寝室记录。
+    """
+    room_no = str(room_no or "").strip()
+    if not room_no:
+        raise ValueError("寝室房号不能为空")
+    rec = db.q("SELECT * FROM dorms WHERE room_no=? AND status='active'",
+               (room_no,), one=True)
+    if rec:
+        it = dict(rec)
+        it["label"] = label(it)
+        return it
+    parts = parse_room_no(room_no) or {}
+    b = parts.get("building", "")
+    gender = BOARDING_GENDER.get(b, "")
+    building = "%s号楼" % b if b else ""
+    try:
+        cap = max(1, int(capacity or 6))
+    except (TypeError, ValueError):
+        cap = 6
+    now = db.now()
+    did = db.exec_(
+        "INSERT INTO dorms(building,room_no,gender,capacity,status,created_at,updated_at) "
+        "VALUES(?,?,?,?,?,?,?)",
+        (building, room_no, gender, cap, "active", now, now))
+    return get(did)
+
+
 def count():
     row = db.q("SELECT COUNT(*) AS n FROM dorms", one=True)
     return int(row["n"]) if row else 0
@@ -232,9 +293,24 @@ def list_available():
 
 
 # ---------------------------------------------------------------- 政教处：统一分配
+def students_in_room(room_no):
+    """某寝室已入住学生（按床位号、学号排序）；未选班级时的寝室详情用。"""
+    room_no = str(room_no or "").strip()
+    if not room_no:
+        return []
+    rows = db.q("SELECT * FROM students WHERE dorm=? "
+                "ORDER BY bed_no, student_no", (room_no,))
+    return [dict(r) for r in rows]
+
+
 def list_for_assignment():
-    """全校寝室 + 入住统计；occupied 与 students.dorm(room_no) 同源。"""
+    """全校寝室 + 入住统计；occupied 与 students.dorm(room_no) 同源。
+
+    除 dorms 表登记的房间外，凡 students.dorm 指向但未登记的房号也补进来，
+    避免班主任端/其他入口直接写 students.dorm 时统计漏计。
+    """
     items = []
+    seen = {}
     for rec in db.q("SELECT * FROM dorms ORDER BY building, room_no"):
         it = dict(rec)
         it["label"] = label(it)
@@ -244,6 +320,30 @@ def list_for_assignment():
         capacity = int(it.get("capacity") or 0)
         it["occupied"] = int(occupied or 0)
         it["remaining"] = max(capacity - it["occupied"], 0)
+        seen[str(it["room_no"])] = it
+        items.append(it)
+
+    for row in db.q("SELECT dorm, COUNT(*) AS n FROM students "
+                    "WHERE dorm IS NOT NULL AND trim(dorm)<>'' GROUP BY dorm"):
+        room_no = str(row["dorm"]).strip()
+        if not room_no or room_no in seen:
+            continue
+        parts = parse_room_no(room_no)
+        capacity = 6
+        occupied = int(row["n"] or 0)
+        it = {
+            "id": None,
+            "building": (parts["building"] + "号楼") if parts else "",
+            "room_no": room_no,
+            "floor": parts["floor"] if parts else "",
+            "gender": BOARDING_GENDER.get(parts["building"], "") if parts else "",
+            "capacity": capacity,
+            "status": "active",
+            "occupied": occupied,
+            "remaining": max(capacity - occupied, 0),
+        }
+        it["label"] = label(it)
+        seen[room_no] = it
         items.append(it)
     return items
 

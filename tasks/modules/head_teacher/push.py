@@ -204,6 +204,12 @@ def dun_confirm(ctx, dun_id):
                         config.BASE_URL + "/")
     db.exec_("UPDATE duns SET status='confirmed',confirmed_at=? WHERE id=?", (db.now(), dun_id))
     db.audit(ctx, "dun.confirm", "ok", dun_id, "确认下达并发送企微卡片")
+    try:
+        from app.api.v1.ws_push import notify_dun_confirm
+        notify_dun_confirm(r["to_user_id"], dun_id, r["from_level"],
+                          r["to_level"], r["content"], r["deadline"])
+    except Exception:
+        pass  # WebSocket 推送失败不影响主业务
     return {"id": dun_id, "status": "confirmed", "sent_to": r["to_user_id"]}, None
 
 
@@ -217,6 +223,11 @@ def dun_reply(ctx, dun_id, text):
     db.exec_("UPDATE duns SET status='replied',reply_at=?,reply_text=? WHERE id=?",
              (db.now(), text, dun_id))
     db.audit(ctx, "dun.reply", "ok", dun_id, "限时反馈完成")
+    try:
+        from app.api.v1.ws_push import notify_dun_replied
+        notify_dun_replied(r["from_user_id"], dun_id, r["from_level"])
+    except Exception:
+        pass
     return {"id": dun_id, "status": "replied"}, None
 
 
@@ -237,6 +248,11 @@ def escalate_overdue(now=None):
                                 config.BASE_URL + "/")
             db.exec_("UPDATE duns SET escalated=1 WHERE id=?", (r["id"],))
             db.audit({"user_id": "system"}, "dun.escalate", "ok", r["id"], "超时自动升级提醒")
+            try:
+                from app.api.v1.ws_push import notify_dun_escalated
+                notify_dun_escalated(r["from_user_id"], r["id"], r["to_user_id"])
+            except Exception:
+                pass
             out.append(r["id"])
     return out
 

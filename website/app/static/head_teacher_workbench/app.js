@@ -18,6 +18,7 @@
     learning: ['学情预警', '需关注学生、作业提交与考试成绩'],
     moral: ['德育量化', '行为事件确认与德育积分台账'],
     affairs: ['班务减负', '本周班务事项与转介回执'],
+    timetable: ['课堂天地', '教务处排定的本班级课程表（只读）'],
     family: ['家校协同', '沟通留痕登记与记录查询'],
     data: ['数据备份', '学生、教师、成绩的 Excel 维护入口']
   };
@@ -31,7 +32,21 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
-  function stuNo(x) { return (x && (x.student_no || x.student_id)) || ''; }
+  /* 学号统一为纯数字 6 位：T2607003 → 260703，已有 6 位正式学号优先复用 */
+  function stuNo(x) {
+    if (!x) { return ''; }
+    var no = String(x.student_no || '').replace(/\D/g, '');
+    if (no) { return no.length >= 7 ? no.slice(0, 4) + no.slice(-2) : no; }
+    var id = String(x.student_id || '');
+    var d = id.replace(/\D/g, '');
+    if (d.length >= 7) { return d.slice(0, 4) + d.slice(-2); }
+    if (/[A-Za-z]/.test(id) && d) {
+      var cls = String(x.class_id || '').replace(/\D/g, '');
+      var seq = d.replace(/^0+/, '').slice(-2);
+      if (cls.length >= 4 && seq) { return cls.slice(0, 4) + ('0' + seq).slice(-2); }
+    }
+    return d || id;
+  }
   var tm = null;
   function toast(msg) {
     var t = $('toast'); t.textContent = msg; t.style.display = 'block';
@@ -349,12 +364,22 @@
     $('gaRosterBadge').textContent = arr.length + ' 人';
     if (!arr.length) { $('studentsBody').innerHTML = empty('没有匹配的学生'); return; }
     $('studentsBody').innerHTML = arr.map(function (x) {
+      var tags = '';
+      if (x.behaviors && x.behaviors.length) {
+        tags = '<span class="ga-tags">' + x.behaviors.slice(0, 3).map(function (b) {
+          return '<i class="ga-behavior" title="' + esc(b.label) + ' · 已确认 ' +
+            b.count + ' 次">' + esc(b.label) + '</i>';
+        }).join('') + (x.behaviors.length > 3
+          ? '<i class="ga-behavior">+' + (x.behaviors.length - 3) + '</i>' : '') + '</span>';
+      }
       return '<div class="ga-stu' + (x.student_id === S.growthSid ? ' on' : '') + '" data-stu="' +
         esc(x.student_id) + '">' +
         '<span class="ga-ava">' + esc((x.name || '?').slice(0, 1)) + '</span>' +
         '<span class="ga-meta"><b>' + esc(x.name) + '<em>' + esc(stuNo(x)) + '</em></b>' +
-        '<span class="ga-sub">' + x.count + ' 条记录' +
-        (x.flag ? '<i class="ga-flag">' + esc(x.flag) + '</i>' : '') + '</span></span>' +
+        '<span class="ga-sub">' + x.count + ' 条成长' +
+        (x.behavior_count ? ' · <b class="ga-beh-num">' + x.behavior_count + ' 条行为</b>' : '') +
+        (x.flag ? '<i class="ga-flag">' + esc(x.flag) + '</i>' : '') + '</span>' + tags +
+        '</span>' +
         '<span class="ga-dots">' + dimDots(x.levels) + '</span></div>';
     }).join('');
   }
@@ -373,6 +398,41 @@
       el.className = 'ga-stu' + (el.dataset.stu === sid ? ' on' : '');
     });
     renderGrowthDetail();
+    loadPortrait(sid);
+  }
+
+  async function loadPortrait(sid) {
+    var box = $('gaPortrait');
+    if (!box) { return; }
+    var d = await api('/api/v1/growth/portrait?class_id=' + encodeURIComponent(S.cid) +
+      '&student_id=' + encodeURIComponent(sid));
+    if (!d) {
+      box.innerHTML = '<div class="ga-panel-head"><b>测评画像</b><span>—</span></div>' +
+        '<p class="ga-note">画像暂不可用</p>';
+      return;
+    }
+    if (!d.available) {
+      box.innerHTML = '<div class="ga-panel-head"><b>测评画像</b><span>' +
+        (d.granted ? '暂无画像' : '未授权') + '</span></div>' +
+        '<p class="ga-note">' + (d.granted ?
+          '学生已授权，但本学期还没有完成的测评画像。' :
+          '测评画像属学生个人数据，需学生在「隐私与数据权利」中授权后才可见。') + '</p>';
+      return;
+    }
+    var latest = d.latest || {};
+    var dims = (latest.dimensions || []).map(function (x) {
+      return '<div class="ga-pf-row"><span>' + esc(x.name) + '</span>' +
+        '<span class="bar"><i style="width:' + Math.max(2, x.value) + '%"></i></span>' +
+        '<b>' + esc(x.value) + '</b></div>';
+    }).join('');
+    var tags = (latest.tags || []).map(function (t) {
+      return '<span class="ga-chip ' + (t.label === '优势' ? 'ok' : 'warn') + '">' +
+        esc(t.label) + ' · ' + esc(t.name) + '</span>';
+    }).join('');
+    box.innerHTML = '<div class="ga-panel-head"><b>测评画像</b><span>学生已授权</span></div>' +
+      '<div class="ga-pf">' + dims + '</div>' +
+      (tags ? '<div class="ga-chips" style="margin-top:8px">' + tags + '</div>' : '') +
+      '<p class="ga-note">' + esc(latest.term) + ' 学期测评；只呈现五维分值与标签，不含总分与排名。</p>';
   }
 
   function renderGrowthDetail() {
@@ -390,6 +450,18 @@
         (x.progress ? '较上学期 ' + x.progress : '暂无对比') + '</em></button>';
     }).join('');
     var list = (d.timeline || []).filter(function (x) { return !S.growthDim || x.dim === S.growthDim; });
+    var beh = d.behavior || [];
+    var behHtml = beh.length ? '<div class="ga-beh-list">' + beh.slice(0, 6).map(function (x) {
+      var pts = Number(x.points) || 0;
+      return '<div class="ga-beh">' +
+        '<span class="ga-beh-date">' + esc(cnDate(x.event_date)) + '</span>' +
+        '<div class="ga-beh-main"><b>' + esc(x.category || '行为记录') + '</b>' +
+        '<em>' + esc(x.fact || '') + (x.source ? ' · ' + esc(x.source) : '') + '</em></div>' +
+        '<span class="ga-beh-pts ' + (pts < 0 ? 'neg' : 'pos') + '">' +
+        (pts > 0 ? '+' : '') + pts + '</span></div>';
+    }).join('') + (beh.length > 6
+      ? '<p class="ga-note">另有 ' + (beh.length - 6) + ' 条行为记录</p>' : '') + '</div>' :
+      '<p class="ga-note">本学期暂无已确认的德育 / 巡查行为记录。</p>';
     var tlHtml = list.length ? list.map(function (x) {
       var actions = x.status === 'pending' ?
         '<span class="ga-ti-act"><button type="button" class="btn sm" data-gconfirm="' + esc(x.id) +
@@ -441,6 +513,11 @@
       '<div><b>' + covered + '/5</b><span>维度覆盖</span></div></div>' +
       '<p class="ga-note">近 7 日出勤：实到 ' + (att.present || 0) + ' 天 · 请假 ' +
       (att.leave || 0) + ' 天 · 未到 ' + (att.absent || 0) + ' 天。</p></div>' +
+      '<div class="ga-panel"><div class="ga-panel-head"><b>行为记录</b>' +
+      '<span>' + beh.length + ' 条</span></div>' + behHtml +
+      '<p class="ga-note">来自德育登记与教官寝管巡查，只读引用。</p></div>' +
+      '<div class="ga-panel" id="gaPortrait"><div class="ga-panel-head"><b>测评画像</b>' +
+      '<span>加载中…</span></div><p class="ga-note">正在读取学生授权状态…</p></div>' +
       '<div class="ga-panel"><div class="ga-panel-head"><b>学期成长报告</b>' +
       '<span class="tag ' + (report ? (report.status === 'published' ? 'pos' : 'pending') : '') + '">' +
       esc(report ? report.status_text : '未生成') + '</span></div>' +
@@ -942,42 +1019,384 @@
     location.href = '/api/v1/seating/' + S.spaceKind + '/export/xlsx?class_id=' + encodeURIComponent(S.cid);
   }
 
-  /* ---------------- 出勤统计 ---------------- */
-  async function loadAttendance() {
-    var d = await api('/api/v1/attendance/week?class_id=' + encodeURIComponent(S.cid));
-    if (!d) { $('attBody').innerHTML = empty('出勤数据暂不可用'); return; }
-    var today = d.today || { absent: [] };
-    $('attKpis').innerHTML = [
-      kpi('本周出勤率', na(d.week_rate, '%'), d.week),
-      kpi('今日未到', { t: (today.absent || []).length + ' 人', cls: '' }, today.date),
-      kpi('本周请假', { t: (d.leaves || []).length + ' 人次', cls: '' }, '已审批')
+  /* ---------------- 出勤统计（按月 / 按学期） ---------------- */
+  var ATT = { period: 'month', month: '', filter: '', student: '', data: null, bound: false };
+  var ATT_TYPE = {
+    late_morning: { label: '早自习迟到', cls: 'lm' },
+    late_noon: { label: '午休后迟到', cls: 'ln' },
+    absent: { label: '旷课', cls: 'ab' }
+  };
+
+  function attMonthList() {
+    var out = [];
+    var d = new Date();
+    d.setDate(1);
+    for (var i = 0; i < 12; i++) {
+      var y = d.getFullYear();
+      var m = d.getMonth() + 1;
+      out.push({ value: y + '-' + (m < 10 ? '0' + m : m), label: y + ' 年 ' + m + ' 月' });
+      d.setMonth(d.getMonth() - 1);
+    }
+    return out;
+  }
+
+  function attEsc(v) { return esc(v); }
+
+  function attEmpty(text) {
+    return '<div class="empty att-empty">' + attEsc(text || '暂无数据') + '</div>';
+  }
+
+  function attKpi(label, value, note, tone) {
+    return '<div class="att-kpi ' + (tone || '') + '">' +
+      '<div class="att-kpi-label">' + attEsc(label) + '</div>' +
+      '<div class="att-kpi-value">' + value + '</div>' +
+      '<div class="att-kpi-note">' + attEsc(note || '') + '</div></div>';
+  }
+
+  function renderAttKpis(d) {
+    var s = d.summary || {};
+    var box = $('attKpis');
+    if (!box) { return; }
+    function fmt(v, unit) { return (v == null ? '—' : v + (unit || '')); }
+    box.innerHTML = [
+      attKpi('出勤率', fmt(s.rate, '%'), '应到 ' + (s.due || 0) + ' 人次 · 实到 ' + (s.attended || 0), 'ok'),
+      attKpi('旷课', fmt(s.absent, ' 人次'), '无故未到，纳入重点管理', 'danger'),
+      attKpi('迟到合计', fmt(s.late_total, ' 人次'), '早自习 ' + (s.late_morning || 0) + ' · 午休后 ' + (s.late_noon || 0), 'warn'),
+      attKpi('请假', fmt(s.leave, ' 人次'), '已审批，不计入异常', '')
     ].join('');
-    badge('attBadge', d.week, '');
-    $('attBody').innerHTML = '<table><thead><tr><th>日期</th><th>实到</th><th>未到</th><th>请假</th><th>迟到</th><th>出勤率</th></tr></thead><tbody>' +
-      (d.days || []).map(function (x, i) {
-        var label = WEEK[i] + ' ' + (x.date || '').slice(5);
-        var rate = x.rate == null ? '<span class="hint">暂无</span>' :
-          '<div class="tools"><span>' + x.rate + '%</span><div class="bar"><i style="width:' +
-          Math.max(0, Math.min(100, x.rate)) + '%"></i></div></div>';
-        return '<tr><td>' + esc(label) + '</td><td>' + esc(x.present) + '</td><td>' + esc(x.absent) +
-          '</td><td>' + esc(x.leave) + '</td><td>' + esc(x.late) + '</td><td>' + rate + '</td></tr>';
-      }).join('') + '</tbody></table>';
-    var absent = today.absent || [];
-    badge('attTodayBadge', absent.length ? absent.length + ' 人' : '全部到齐', absent.length ? 'warn' : 'ok');
-    $('attToday').innerHTML = absent.length ?
-      '<table><thead><tr><th>学号</th><th>姓名</th><th>状态</th></tr></thead><tbody>' +
-      absent.map(function (x) {
-        return '<tr><td>' + esc(stuNo(x)) + '</td><td>' + esc(x.name) + '</td><td>' +
-          esc(x.status === 'leave' ? '请假' : '未到') + '</td></tr>';
-      }).join('') + '</tbody></table>' : empty('今日暂无未到学生');
-    var leaves = d.leaves || [];
-    badge('attLeaveBadge', leaves.length ? leaves.length + ' 条' : '无', leaves.length ? '' : 'ok');
-    $('attLeave').innerHTML = leaves.length ?
-      '<table><thead><tr><th>姓名</th><th>起止</th><th>类型</th></tr></thead><tbody>' +
-      leaves.map(function (x) {
-        return '<tr><td>' + esc(x.name || x.student_id) + '</td><td>' + esc(x.date_from) + ' ~ ' + esc(x.date_to) +
-          '</td><td>' + esc(x.leave_type) + '</td></tr>';
-      }).join('') + '</tbody></table>' : empty('本周没有请假记录');
+    badge('attIssueBadge', (s.issue_total || 0) ? (s.issue_total + ' 人次异常') : '零异常',
+      (s.issue_total || 0) ? 'warn' : 'ok');
+  }
+
+  function attTrendSvg(d) {
+    var term = d.period === 'term';
+    var items = term ? (d.monthly || []) : (d.days || []);
+    if (!items.length) { return attEmpty('本期暂无出勤数据'); }
+    var W = 760, H = 236, padL = 42, padR = 46, padT = 16, padB = 30;
+    var iw = W - padL - padR, ih = H - padT - padB;
+    var n = items.length, slot = iw / n;
+    var barW = Math.min(term ? 26 : 15, slot * 0.62);
+    var maxIssue = 1;
+    items.forEach(function (v) {
+      maxIssue = Math.max(maxIssue, (v.absent || 0) + (v.late_morning || 0) + (v.late_noon || 0));
+    });
+    var top = Math.max(4, Math.ceil(maxIssue / 4) * 4);
+    function yCount(v) { return padT + ih - (v / top) * ih; }
+    function yRate(v) { return padT + ih - (v / 100) * ih; }
+    var parts = [];
+    for (var i = 0; i <= 4; i++) {
+      var gy = padT + ih * i / 4;
+      parts.push('<line x1="' + padL + '" y1="' + gy.toFixed(1) + '" x2="' + (W - padR) +
+        '" y2="' + gy.toFixed(1) + '" stroke="#EFE9DC" stroke-width="1"/>');
+      parts.push('<text x="' + (padL - 8) + '" y="' + (gy + 3.5).toFixed(1) +
+        '" text-anchor="end" class="att-axis">' + Math.round(top - top * i / 4) + '</text>');
+      parts.push('<text x="' + (W - padR + 8) + '" y="' + (gy + 3.5).toFixed(1) +
+        '" text-anchor="start" class="att-axis">' + Math.round(100 - 100 * i / 4) + '%</text>');
+    }
+    var ratePts = [];
+    items.forEach(function (v, idx) {
+      var cx = padL + slot * idx + slot / 2;
+      var base = padT + ih;
+      var stack = [
+        ['late_morning', 'att-mark-lm', '早自习迟到'],
+        ['late_noon', 'att-mark-ln', '午休后迟到'],
+        ['absent', 'att-mark-ab', '旷课']
+      ];
+      var tip = (term ? v.label : v.date) + ' · 早' + (v.late_morning || 0) +
+        ' 午' + (v.late_noon || 0) + ' 旷' + (v.absent || 0);
+      stack.forEach(function (pair) {
+        var val = v[pair[0]] || 0;
+        if (!val) { return; }
+        var h = (val / top) * ih;
+        base -= h;
+        parts.push('<rect class="' + pair[1] + '" x="' + (cx - barW / 2).toFixed(1) + '" y="' +
+          base.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' +
+          Math.max(1.5, h).toFixed(1) + '" rx="1.4"><title>' + attEsc(tip) + ' · ' +
+          pair[2] + ' ' + val + '</title></rect>');
+      });
+      if (v.rate != null) { ratePts.push((cx).toFixed(1) + ',' + yRate(v.rate).toFixed(1)); }
+      var showLabel = term || idx === 0 || idx === n - 1 || idx % 5 === 0;
+      if (showLabel) {
+        var text = term ? v.label : String(Number(v.date.slice(8, 10)));
+        parts.push('<text x="' + cx.toFixed(1) + '" y="' + (H - 9) +
+          '" text-anchor="middle" class="att-axis">' + attEsc(text) + '</text>');
+      }
+    });
+    if (ratePts.length) {
+      parts.push('<polyline points="' + ratePts.join(' ') +
+        '" fill="none" stroke="#2E7D5B" stroke-width="1.8" stroke-dasharray="5 4" stroke-linejoin="round"/>');
+      ratePts.forEach(function (p) {
+        var xy = p.split(',');
+        parts.push('<circle cx="' + xy[0] + '" cy="' + xy[1] + '" r="2.4" fill="#2E7D5B"/>');
+      });
+    }
+    return '<div class="att-chart-wrap"><svg viewBox="0 0 ' + W + ' ' + H +
+      '" class="att-svg" role="img" aria-label="出勤走势：柱状为三类异常人次，虚线为出勤率">' +
+      parts.join('') + '</svg></div>';
+  }
+
+  function attDonutSvg(d) {
+    var s = d.summary || {};
+    var segs = [
+      { key: 'late_morning', label: '早自习迟到', val: s.late_morning || 0, color: '#C9A84C' },
+      { key: 'late_noon', label: '午休后迟到', val: s.late_noon || 0, color: '#9A6B2F' },
+      { key: 'absent', label: '旷课', val: s.absent || 0, color: '#B03A2E' }
+    ];
+    var total = segs.reduce(function (a, b) { return a + b.val; }, 0);
+    if (!total) {
+      return attEmpty('本期无出勤异常，班级状态良好');
+    }
+    var R = 62, C = 2 * Math.PI * R, offset = 0;
+    var rings = segs.map(function (g) {
+      if (!g.val) { return ''; }
+      var len = g.val / total * C;
+      var seg = '<circle cx="90" cy="90" r="' + R + '" fill="none" stroke="' + g.color +
+        '" stroke-width="18" stroke-dasharray="' + len.toFixed(2) + ' ' + (C - len).toFixed(2) +
+        '" stroke-dashoffset="' + (-offset).toFixed(2) +
+        '" transform="rotate(-90 90 90)"><title>' + g.label + ' ' + g.val + ' 人次</title></circle>';
+      offset += len;
+      return seg;
+    }).join('');
+    var legend = segs.map(function (g) {
+      var pct = total ? Math.round(g.val * 100 / total) : 0;
+      return '<div class="att-donut-row"><span><i class="dot" style="background:' + g.color +
+        '"></i>' + g.label + '</span><b>' + g.val + ' 人次</b><em>' + pct + '%</em></div>';
+    }).join('');
+    return '<div class="att-donut">' +
+      '<svg viewBox="0 0 180 180" class="att-donut-svg" role="img" aria-label="三类出勤异常占比">' +
+      '<circle cx="90" cy="90" r="' + R + '" fill="none" stroke="#F0EBE1" stroke-width="18"/>' +
+      rings +
+      '<text x="90" y="86" text-anchor="middle" class="att-donut-num">' + total + '</text>' +
+      '<text x="90" y="106" text-anchor="middle" class="att-donut-cap">人次异常</text></svg>' +
+      '<div class="att-donut-legend">' + legend + '</div></div>';
+  }
+
+  function renderAttRank(d) {
+    var box = $('attRank');
+    if (!box) { return; }
+    var rows = d.students || [];
+    badge('attRankBadge', rows.length ? rows.length + ' 人' : '无', rows.length ? 'warn' : 'ok');
+    if (!rows.length) {
+      box.innerHTML = attEmpty('本期无需要重点关注的出勤异常');
+      return;
+    }
+    var max = Math.max.apply(null, rows.map(function (x) { return x.issues || 0; }).concat([1]));
+    box.innerHTML = '<div class="att-rank-head"><span>排名</span><span>学生</span>' +
+      '<span class="att-rank-legend"><i class="dot dot-lm"></i>早 <i class="dot dot-ln"></i>午 ' +
+      '<i class="dot dot-ab"></i>旷</span></div>' +
+      '<div class="att-rank">' + rows.slice(0, 8).map(function (x, i) {
+      var w = Math.max(6, Math.round((x.issues || 0) * 100 / max));
+      return '<button type="button" class="att-rank-row" data-att-student="' + attEsc(x.student_id) +
+        '" title="查看该生异常明细">' +
+        '<span class="att-rank-no">' + (i + 1) + '</span>' +
+        '<span class="att-rank-main"><span class="att-rank-name">' + attEsc(x.name || x.student_id) +
+        '<em>' + attEsc(x.student_no || '') + '</em></span>' +
+        '<span class="att-rank-bar"><i style="width:' + w + '%"></i></span></span>' +
+        '<span class="att-rank-nums">' +
+        '<b class="n-lm">' + (x.late_morning || 0) + '</b>' +
+        '<b class="n-ln">' + (x.late_noon || 0) + '</b>' +
+        '<b class="n-ab">' + (x.absent || 0) + '</b></span></button>';
+    }).join('') + '</div>';
+  }
+
+  function renderAttRecords(d) {
+    var box = $('attRecords');
+    if (!box) { return; }
+    var rows = (d.records || []).filter(function (x) {
+      if (ATT.filter && x.status !== ATT.filter) { return false; }
+      if (ATT.student && String(x.student_id) !== String(ATT.student)) { return false; }
+      return true;
+    });
+    var who = ATT.student ? (rows[0] && rows[0].name) || '' : '';
+    if (ATT.student && !rows.length) {
+      var stu = (d.students || []).filter(function (x) {
+        return String(x.student_id) === String(ATT.student);
+      })[0];
+      who = stu ? stu.name : '';
+    }
+    var bar = '';
+    if (ATT.student) {
+      bar = '<div class="att-rec-filter">正在查看 <b>' + attEsc(who || ATT.student) + '</b> 的异常记录' +
+        ' <button type="button" class="btn ghost sm" id="attClearStu">查看全班</button></div>';
+    }
+    if (!rows.length) {
+      box.innerHTML = bar + attEmpty(ATT.student || ATT.filter ? '没有符合条件的异常记录' : '本期无出勤异常记录');
+      return;
+    }
+    box.innerHTML = bar + '<table class="att-table"><thead><tr><th>日期</th><th>学生</th>' +
+      '<th>异常类型</th><th>时段</th></tr></thead><tbody>' +
+      rows.slice(0, 60).map(function (x) {
+        var t = ATT_TYPE[x.status] || { label: x.type_label || '异常', cls: '' };
+        return '<tr><td>' + attEsc(x.date) + '</td><td><b>' + attEsc(x.name || x.student_id) +
+          '</b><span class="att-sub">' + attEsc(x.student_no || '') + '</span></td>' +
+          '<td><span class="att-tag ' + t.cls + '">' + attEsc(t.label) + '</span></td>' +
+          '<td class="att-sub">' + (x.session_no ? ('第 ' + (x.session_no + 1) + ' 节') : '—') +
+          '</td></tr>';
+      }).join('') + '</tbody></table>' +
+      (rows.length > 60 ? '<p class="att-more">仅显示最近 60 条，共 ' + rows.length + ' 条</p>' : '');
+  }
+
+  function renderAttLeaves(d) {
+    var box = $('attLeaveList');
+    if (!box) { return; }
+    var items = (d.leaves || []) || [];
+    badge('attLeaveBadge', items.length ? items.length + ' 人次' : '无', items.length ? 'ok' : '');
+    box.innerHTML = items.length ?
+      '<table class="att-table"><thead><tr><th>学生</th><th>日期</th><th>类型</th>' +
+      '<th>来源</th></tr></thead><tbody>' +
+      items.slice(0, 60).map(function (x) {
+        return '<tr><td><b>' + attEsc(x.name || x.student_id) + '</b>' +
+          (x.student_no ? '<span class="att-sub">' + attEsc(x.student_no) + '</span>' : '') +
+          '</td><td>' + attEsc(x.date) + '</td>' +
+          '<td><span class="att-tag">' + attEsc(x.leave_type || '') + '</span></td>' +
+          '<td class="att-sub"><span class="att-tag att-tag-plain">' +
+          attEsc(x.source || '') + '</span></td></tr>';
+      }).join('') + '</tbody></table>' +
+      (items.length > 60 ? '<p class="att-more">仅显示前 60 条，共 ' + items.length + ' 条</p>' : '') :
+      attEmpty('本期无已批请假（家长申请 / 电子请假单两源去重）');
+  }
+
+  async function fillAttStudents() {
+    var sel = $('attMarkStudent');
+    if (!sel) { return; }
+    if (!S.students) {
+      var d = await api('/api/v1/students?class_id=' + encodeURIComponent(S.cid));
+      S.students = (d && d.items) || [];
+    }
+    if (!sel.options.length || sel.options.length < 2) {
+      sel.innerHTML = '<option value="">选择学生</option>' + S.students.map(function (x) {
+        return '<option value="' + attEsc(x.student_id) + '">' +
+          attEsc((x.student_no || '') + ' ' + (x.name || '')) + '</option>';
+      }).join('');
+    }
+  }
+
+  async function submitAttMark() {
+    var sid = $('attMarkStudent').value;
+    var day = $('attMarkDate').value;
+    var type = $('attMarkType').value;
+    if (!sid) { toast('请选择学生'); return; }
+    if (!day) { toast('请选择日期'); return; }
+    var btn = $('attMarkSubmit');
+    btn.disabled = true;
+    var d = await api('/api/v1/attendance/mark', {
+      class_id: S.cid, student_id: sid, date: day, status: type
+    });
+    btn.disabled = false;
+    if (d) {
+      toast('已登记：' + d.type_label);
+      $('attMarkCard').hidden = true;
+      loadAttendance();
+    }
+  }
+
+  function bindAttOnce() {
+    if (ATT.bound) { return; }
+    ATT.bound = true;
+    var seg = $('attPeriod');
+    if (seg) {
+      Array.prototype.forEach.call(seg.querySelectorAll('button'), function (btn) {
+        btn.addEventListener('click', function () {
+          ATT.period = btn.getAttribute('data-period') || 'month';
+          Array.prototype.forEach.call(seg.querySelectorAll('button'), function (b) {
+            b.classList.remove('on');
+            b.setAttribute('aria-selected', 'false');
+          });
+          btn.classList.add('on');
+          btn.setAttribute('aria-selected', 'true');
+          $('attMonth').style.display = ATT.period === 'month' ? '' : 'none';
+          ATT.student = '';
+          loadAttendance();
+        });
+      });
+    }
+    var month = $('attMonth');
+    if (month) {
+      month.innerHTML = attMonthList().map(function (m) {
+        return '<option value="' + m.value + '">' + m.label + '</option>';
+      }).join('');
+      ATT.month = month.value;
+      month.addEventListener('change', function () {
+        ATT.month = month.value;
+        ATT.student = '';
+        loadAttendance();
+      });
+    }
+    var filter = $('attFilter');
+    if (filter) {
+      filter.addEventListener('change', function () {
+        ATT.filter = filter.value;
+        if (ATT.data) { renderAttRecords(ATT.data); }
+      });
+    }
+    var toggle = $('attMarkToggle');
+    if (toggle) {
+      toggle.addEventListener('click', async function () {
+        var card = $('attMarkCard');
+        card.hidden = !card.hidden;
+        if (!card.hidden) {
+          await fillAttStudents();
+          if (!$('attMarkDate').value) {
+            var t = new Date();
+            $('attMarkDate').value = t.getFullYear() + '-' +
+              String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+          }
+          card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      });
+    }
+    var submit = $('attMarkSubmit');
+    if (submit) { submit.addEventListener('click', submitAttMark); }
+    var cancel = $('attMarkCancel');
+    if (cancel) { cancel.addEventListener('click', function () { $('attMarkCard').hidden = true; }); }
+
+    var rankHost = $('attRank');
+    var recordsHost = $('attRecords');
+    [rankHost, recordsHost].forEach(function (host) {
+      if (!host) { return; }
+      host.addEventListener('click', function (e) {
+        var stu = e.target.closest('[data-att-student]');
+        if (stu) {
+          ATT.student = stu.getAttribute('data-att-student');
+          if (ATT.data) { renderAttRecords(ATT.data); }
+          return;
+        }
+        if (e.target.id === 'attClearStu') {
+          ATT.student = '';
+          if (ATT.data) { renderAttRecords(ATT.data); }
+        }
+      });
+    });
+  }
+
+  async function loadAttendance() {
+    bindAttOnce();
+    loadDormBrief();
+    var q = '/api/v1/attendance/overview?class_id=' + encodeURIComponent(S.cid) +
+      '&period=' + ATT.period;
+    if (ATT.period === 'month' && ATT.month) { q += '&month=' + ATT.month; }
+    var d = await api(q);
+    if (!d) {
+      $('attKpis').innerHTML = '';
+      $('attTrend').innerHTML = attEmpty('出勤数据暂不可用');
+      $('attDonut').innerHTML = attEmpty('出勤数据暂不可用');
+      $('attRank').innerHTML = attEmpty('出勤数据暂不可用');
+      $('attRecords').innerHTML = attEmpty('出勤数据暂不可用');
+      $('attLeaveList').innerHTML = attEmpty('请假数据暂不可用');
+      return;
+    }
+    ATT.data = d;
+    renderAttKpis(d);
+    $('attTrend').innerHTML = attTrendSvg(d);
+    $('attDonut').innerHTML = attDonutSvg(d);
+    renderAttRank(d);
+    renderAttRecords(d);
+    renderAttLeaves(d);
+    var range = $('attRange');
+    if (range) {
+      range.textContent = d.label + ' · ' + d.range.start + ' 至 ' + d.range.end;
+    }
+    $('attMonth').style.display = ATT.period === 'month' ? '' : 'none';
   }
 
   /* ---------------- 学情预警 ---------------- */
@@ -996,6 +1415,7 @@
       S.watching = w && w.card ? (w.card.items || []) : null;
     }
     renderWatch($('learnWatch'), $('learnWatchBadge'), 0);
+    renderClassroom(d && d.classroom);
     await loadScores();
     if (d && d.homework && (d.homework.low || []).length) {
       $('learnLow').innerHTML =
@@ -1007,6 +1427,36 @@
     } else {
       $('learnLow').innerHTML = '';
     }
+  }
+
+  function renderClassroom(data) {
+    var box = $('learnClassroom');
+    var badge = $('learnClassBadge');
+    if (!box) { return; }
+    if (!data) {
+      box.innerHTML = empty('任课教师暂未上报课堂事件与作业');
+      if (badge) { badge.textContent = '暂无'; }
+      return;
+    }
+    var c = data.classroom || {}, hw = data.homework || {};
+    if (badge) {
+      badge.textContent = (c.count || 0) + ' 条课堂 · ' + (hw.missing || 0) + ' 条未交';
+    }
+    var head = '<div class="muted" style="margin-bottom:10px">' +
+      esc(data.month) + '：课堂事件 ' + (c.count || 0) + ' 条（涉及 ' + (c.students || 0) + ' 人）· ' +
+      '作业未交 ' + (hw.missing || 0) + ' 条 · 迟交 ' + (hw.late || 0) + ' 条 · ' +
+      '登记 ' + (hw.dates || 0) + ' 天</div>';
+    var items = data.items || [];
+    if (!items.length) {
+      box.innerHTML = head + empty('本月暂无课堂事件或作业异常');
+      return;
+    }
+    box.innerHTML = head + '<table><thead><tr><th>日期</th><th>类型</th><th>学生</th>' +
+      '<th>科目</th><th>说明</th></tr></thead><tbody>' + items.map(function (r) {
+        return '<tr><td>' + esc(r.date) + '</td><td>' + esc(r.label) + '</td><td>' +
+          esc((r.student_no ? r.student_no + ' · ' : '') + r.name) + '</td><td>' +
+          esc(r.subject) + '</td><td>' + esc(r.note || '—') + '</td></tr>';
+      }).join('') + '</tbody></table>';
   }
 
   async function loadScores() {
@@ -1052,158 +1502,263 @@
     var step = m <= 3 ? 1 : m <= 10 ? 2 : m <= 25 ? 5 : m <= 60 ? 10 : 20;
     return Math.ceil(m / step) * step;
   }
-  /* Catmull-Rom → 三次贝塞尔；控制点纵向夹紧，避免曲线冲过零线 */
-  function moralCurve(pts) {
-    if (!pts.length) { return ''; }
+  /* 刻度上界：向上取整到 1/2/5/10/20/50 的整数倍 */
+  function moralNiceCeil(v) {
+    v = Math.abs(Number(v) || 0);
+    if (!v) { return 0; }
+    var step = v <= 2 ? 1 : v <= 6 ? 2 : v <= 12 ? 5 : v <= 30 ? 10 : v <= 60 ? 20 : 50;
+    return Math.ceil(v / step) * step;
+  }
+  /* 单调三次插值（Fritsch–Carlson）：平滑但不过冲，曲线不会越过数据点 */
+  function moralMonotonePath(pts) {
+    var n = pts.length;
+    if (!n) { return ''; }
+    if (n === 1) { return 'M' + moralR1(pts[0].x) + ',' + moralR1(pts[0].y); }
+    var i, dx = [], dy = [], s = [], t = [];
+    for (i = 0; i < n - 1; i++) {
+      dx[i] = pts[i + 1].x - pts[i].x;
+      dy[i] = pts[i + 1].y - pts[i].y;
+      s[i] = dy[i] / (dx[i] || 1);
+    }
+    t[0] = s[0];
+    for (i = 1; i < n - 1; i++) {
+      if (s[i - 1] * s[i] <= 0) { t[i] = 0; }
+      else {
+        var w1 = 2 * dx[i] + dx[i - 1], w2 = dx[i] + 2 * dx[i - 1];
+        t[i] = (w1 + w2) / (w1 / s[i - 1] + w2 / s[i]);
+      }
+    }
+    t[n - 1] = s[n - 2];
     var d = 'M' + moralR1(pts[0].x) + ',' + moralR1(pts[0].y);
-    for (var i = 0; i < pts.length - 1; i++) {
-      var p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
-      var c1x = p1.x + (p2.x - p0.x) / 6, c1y = p1.y + (p2.y - p0.y) / 6;
-      var c2x = p2.x - (p3.x - p1.x) / 6, c2y = p2.y - (p3.y - p1.y) / 6;
-      var lo = Math.min(p1.y, p2.y), hi = Math.max(p1.y, p2.y);
-      c1y = Math.min(hi, Math.max(lo, c1y));
-      c2y = Math.min(hi, Math.max(lo, c2y));
-      d += ' C' + moralR1(c1x) + ',' + moralR1(c1y) + ' ' + moralR1(c2x) + ',' + moralR1(c2y) +
-        ' ' + moralR1(p2.x) + ',' + moralR1(p2.y);
+    for (i = 0; i < n - 1; i++) {
+      var x1 = pts[i].x + dx[i] / 3, y1 = pts[i].y + t[i] * dx[i] / 3;
+      var x2 = pts[i + 1].x - dx[i] / 3, y2 = pts[i + 1].y - t[i + 1] * dx[i] / 3;
+      var lo = Math.min(pts[i].y, pts[i + 1].y), hi = Math.max(pts[i].y, pts[i + 1].y);
+      y1 = Math.min(hi, Math.max(lo, y1));
+      y2 = Math.min(hi, Math.max(lo, y2));
+      d += ' C' + moralR1(x1) + ',' + moralR1(y1) + ' ' + moralR1(x2) + ',' + moralR1(y2) +
+        ' ' + moralR1(pts[i + 1].x) + ',' + moralR1(pts[i + 1].y);
     }
     return d;
   }
-  function moralXLabel(dayStr, compact) {
+  function moralShortDate(dayStr, period) {
     var p = String(dayStr).split('-');
     if (p.length !== 3) { return dayStr; }
-    if (compact) { return Number(p[2]); }       // 只日号：1,2,3…
-    return Number(p[1]) + '/' + Number(p[2]);   // M/D
+    if (period === 'week') { return WEEK[(new Date(dayStr + 'T00:00:00').getDay() + 6) % 7]; }
+    if (period === 'term') { return Number(p[1]) + '/' + Number(p[2]); }
+    return String(Number(p[2]));
   }
-  /* 刻度：能整除 2 时给 5 档，否则 3 档，避免出现 2.5 这类小数刻度 */
-  function moralTicks(max) {
-    return max % 2 === 0 ? [max, max / 2, 0, -max / 2, -max] : [max, 0, -max];
-  }
-  /* 单日视图：两根棒棒糖（得分向上、扣分向下） */
-  function moralSingleDaySvg(item) {
-    var W = 880, H = 236, L = 46, R = 24, T = 24, B = 46;
-    var iw = W - L - R, ih = H - T - B, zero = T + ih / 2;
-    var pos = Number(item.positive || 0), neg = Number(item.negative || 0);
-    var max = moralNiceMax(Math.max(Math.abs(pos), Math.abs(neg))), scale = (ih / 2) / max;
-    function y(v) { return zero - v * scale; }
-    var out = '<svg class="moral-daily-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="当日得分与扣分">';
-    moralTicks(max).forEach(function (v) {
-      var yy = y(v);
-      out += '<line x1="' + L + '" y1="' + moralR1(yy) + '" x2="' + (W - R) + '" y2="' + moralR1(yy) + '" class="moral-grid' + (v === 0 ? ' zero' : '') + '"></line>';
-      out += '<text x="' + (L - 10) + '" y="' + moralR1(yy + 4) + '" class="moral-axis" text-anchor="end">' + esc(moralFmt(v)) + '</text>';
-    });
-    var gx = L + iw * 0.33, lx = L + iw * 0.61;
-    out += '<line class="moral-stem gain" x1="' + moralR1(gx) + '" y1="' + moralR1(zero) + '" x2="' + moralR1(gx) + '" y2="' + moralR1(y(pos)) + '"></line>';
-    out += '<circle class="moral-dot gain" cx="' + moralR1(gx) + '" cy="' + moralR1(y(pos)) + '" r="6"></circle>';
-    out += '<text class="moral-big gain" x="' + moralR1(gx) + '" y="' + moralR1(y(pos) - 16) + '" text-anchor="middle">' + esc(moralFmt(pos)) + '</text>';
-    out += '<text class="moral-day" x="' + moralR1(gx) + '" y="' + (H - 15) + '" text-anchor="middle">得分</text>';
-    out += '<line class="moral-stem loss" x1="' + moralR1(lx) + '" y1="' + moralR1(zero) + '" x2="' + moralR1(lx) + '" y2="' + moralR1(y(neg)) + '"></line>';
-    out += '<circle class="moral-dot loss" cx="' + moralR1(lx) + '" cy="' + moralR1(y(neg)) + '" r="6"></circle>';
-    out += '<text class="moral-big loss" x="' + moralR1(lx) + '" y="' + moralR1(y(neg) + 26) + '" text-anchor="middle">' + esc(moralFmt(neg)) + '</text>';
-    out += '<text class="moral-day" x="' + moralR1(lx) + '" y="' + (H - 15) + '" text-anchor="middle">扣分</text>';
-    out += '<text class="moral-date" x="' + moralR1(gx) + '" y="' + (zero - ih / 2 - 6) + '" text-anchor="middle">' + esc(item.date) + '</text>';
-    return out + '</svg>';
-  }
-  function moralDailySvg(items, period) {
+  /* 主走势：当日得分/扣分细柱 + 净变化曲线 + 7 日均线；宽度自适应容器，字号不做缩放 */
+  function moralTrendSvg(items, period, width) {
     if (!items || !items.length) { return empty('该周期暂无德育数据'); }
-    var p = period || 'week';
-    if (items.length === 1) { return moralSingleDaySvg(items[0]); }
     var n = items.length;
-    // W 让它够宽，超出容器后由 CSS 让容器出横向滚动条
-    var W = 900, H = 236, L = 46, R = 24, T = 24, B = 46;
-    if (p === 'week') { W = Math.max(900, n * 52 + L + R); }        // 7天 → 1000px，不超也安全
-    else if (p === 'month') { W = Math.max(1300, n * 46 + L + R); } // 30天 → 1450px
-    else if (p === 'term') { W = Math.max(1300, Math.min(n * 32 + L + R, 1800)); }
-    var iw = W - L - R, ih = H - T - B, zero = T + ih / 2;
-    var peak = 2;
+    var W = Math.max(320, Math.min(1080, Math.round(width || 900)));
+    var H = 268, L = 40, R = 14, T = 14, B = 32;
+    var iw = W - L - R, ih = H - T - B;
+    var posMax = 0, negMin = 0, total = 0;
     items.forEach(function (d) {
-      peak = Math.max(peak, Math.abs(Number(d.positive || 0)), Math.abs(Number(d.negative || 0)));
+      total += Number(d.count || 0);
+      posMax = Math.max(posMax, Number(d.positive || 0), Number(d.net || 0));
+      negMin = Math.min(negMin, Number(d.negative || 0), Number(d.net || 0));
     });
-    var max = moralNiceMax(peak), scale = (ih / 2) / max;
-    function y(v) { return zero - Number(v || 0) * scale; }
-    function cx(i) { return L + (i + .5) * iw / n; }
-    var gains = items.map(function (d, i) { return { x: cx(i), y: y(Math.max(0, Number(d.positive || 0))) }; });
-    var losses = items.map(function (d, i) { return { x: cx(i), y: y(Math.min(0, Number(d.negative || 0))) }; });
-    var out = '<svg class="moral-daily-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="全班每日得分与扣分曲线">' +
+    var top = moralNiceCeil(posMax), bottom = -moralNiceCeil(negMin);
+    if (!top && !bottom) { top = 2; bottom = -2; }
+    else if (!top) { top = Math.max(1, Math.abs(bottom) * .4); }
+    else if (!bottom) { bottom = -Math.max(1, top * .4); }
+    var span = (top - bottom) || 1;
+    function y(v) { return T + (top - Number(v || 0)) / span * ih; }
+    var zero = y(0), slot = iw / n;
+    function cx(i) { return L + (i + .5) * slot; }
+    var barW = Math.max(2.5, Math.min(18, slot * (n <= 8 ? .46 : .34)));
+    var out = '<svg class="moral-trend-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="班级每日德育量化走势">' +
       '<defs>' +
-      '<linearGradient id="moralGainFill" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="#5A9B78" stop-opacity=".30"/><stop offset="100%" stop-color="#5A9B78" stop-opacity=".02"/></linearGradient>' +
-      '<linearGradient id="moralLossFill" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="#C76658" stop-opacity=".02"/><stop offset="100%" stop-color="#C76658" stop-opacity=".30"/></linearGradient>' +
-      '</defs>';
-    moralTicks(max).forEach(function (v) {
-      var yy = y(v);
-      out += '<line x1="' + L + '" y1="' + moralR1(yy) + '" x2="' + (W - R) + '" y2="' + moralR1(yy) + '" class="moral-grid' + (v === 0 ? ' zero' : '') + '"></line>';
-      out += '<text x="' + (L - 10) + '" y="' + moralR1(yy + 4) + '" class="moral-axis" text-anchor="end">' + esc(moralFmt(v)) + '</text>';
+      '<linearGradient id="moralTrendGain" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="#4C8C6B" stop-opacity=".20"/>' +
+      '<stop offset="100%" stop-color="#4C8C6B" stop-opacity="0"/></linearGradient>' +
+      '<linearGradient id="moralTrendLoss" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="#BA5A4C" stop-opacity="0"/>' +
+      '<stop offset="100%" stop-color="#BA5A4C" stop-opacity=".20"/></linearGradient>' +
+      '<clipPath id="moralClipUp"><rect x="' + L + '" y="' + T + '" width="' + iw + '" height="' +
+      moralR1(Math.max(0, zero - T)) + '"/></clipPath>' +
+      '<clipPath id="moralClipDown"><rect x="' + L + '" y="' + moralR1(zero) + '" width="' + iw +
+      '" height="' + moralR1(Math.max(0, T + ih - zero)) + '"/></clipPath></defs>';
+    [top / 2, bottom / 2].forEach(function (v) {
+      if (!v) { return; }
+      out += '<line class="mt-grid" x1="' + L + '" y1="' + moralR1(y(v)) + '" x2="' + (W - R) +
+        '" y2="' + moralR1(y(v)) + '"></line>';
     });
-    // 今天位置：完整自然周 / 月内含未来日期时，用虚线标出今天
-    var todayIso = moralTodayIso(), ti = -1;
-    items.forEach(function (d, i) { if (d.date === todayIso) { ti = i; } });
-    if (ti >= 0 && ti < n - 1) {
-      out += '<line class="moral-today" x1="' + moralR1(cx(ti)) + '" y1="' + T + '" x2="' + moralR1(cx(ti)) + '" y2="' + (T + ih) + '"></line>' +
-        '<text class="moral-today-label" x="' + moralR1(cx(ti)) + '" y="' + (T - 7) + '" text-anchor="middle">今天</text>';
-    }
-    out += '<path class="moral-area gain" d="' + moralCurve(gains) + ' L' + moralR1(gains[n - 1].x) + ',' + moralR1(zero) +
-      ' L' + moralR1(gains[0].x) + ',' + moralR1(zero) + ' Z"></path>';
-    out += '<path class="moral-area loss" d="' + moralCurve(losses) + ' L' + moralR1(losses[n - 1].x) + ',' + moralR1(zero) +
-      ' L' + moralR1(losses[0].x) + ',' + moralR1(zero) + ' Z"></path>';
-    out += '<path class="moral-line gain" d="' + moralCurve(gains) + '"></path>';
-    out += '<path class="moral-line loss" d="' + moralCurve(losses) + '"></path>';
-    var dotStep = n <= 14 ? 1 : Math.ceil(n / 14);
+    out += '<line class="mt-grid zero" x1="' + L + '" y1="' + moralR1(zero) + '" x2="' + (W - R) +
+      '" y2="' + moralR1(zero) + '"></line>';
+    [top, 0, bottom].forEach(function (v) {
+      out += '<text class="mt-axis" x="' + (L - 8) + '" y="' + moralR1(y(v) + 3.5) +
+        '" text-anchor="end">' + esc(moralFmt(v)) + '</text>';
+    });
+    var bars = '', hits = '', labels = '', dots = '', peakIdx = 0;
     items.forEach(function (d, i) {
       var pos = Number(d.positive || 0), neg = Number(d.negative || 0);
-      var hitW = Math.max(2, iw / n);
-      out += '<g><title>' + esc(d.date + '：得分 ' + moralFmt(pos) + '，扣分 ' + moralFmt(neg) +
-        '，净 ' + moralFmt(d.net || 0) + '，' + (d.count || 0) + ' 条') + '</title>' +
-        '<rect class="moral-hit" x="' + moralR1(cx(i) - hitW / 2) + '" y="' + T + '" width="' + moralR1(hitW) + '" height="' + ih + '"></rect></g>';
-      if (i % dotStep === 0 || i === n - 1) {
-        var r = n <= 14 ? 3 : 2;
-        if (pos) { out += '<circle class="moral-dot gain" cx="' + moralR1(gains[i].x) + '" cy="' + moralR1(gains[i].y) + '" r="' + r + '"></circle>'; }
-        if (neg) { out += '<circle class="moral-dot loss" cx="' + moralR1(losses[i].x) + '" cy="' + moralR1(losses[i].y) + '" r="' + r + '"></circle>'; }
+      if (Math.abs(Number(d.net || 0)) > Math.abs(Number(items[peakIdx].net || 0))) { peakIdx = i; }
+      var x = cx(i) - barW / 2;
+      if (pos > 0) {
+        bars += '<rect class="mt-bar-gain" x="' + moralR1(x) + '" y="' + moralR1(y(pos)) +
+          '" width="' + moralR1(barW) + '" height="' + moralR1(Math.max(1, zero - y(pos))) +
+          '" rx="' + moralR1(Math.min(3, barW / 2)) + '"></rect>';
       }
+      if (neg < 0) {
+        bars += '<rect class="mt-bar-loss" x="' + moralR1(x) + '" y="' + moralR1(zero) +
+          '" width="' + moralR1(barW) + '" height="' + moralR1(Math.max(1, y(neg) - zero)) +
+          '" rx="' + moralR1(Math.min(3, barW / 2)) + '"></rect>';
+      }
+      hits += '<rect class="mt-hit" data-i="' + i + '" x="' + moralR1(cx(i) - slot / 2) + '" y="' + T +
+        '" width="' + moralR1(slot) + '" height="' + ih + '"></rect>';
     });
-    if (n <= 14) {
+    var netPts = items.map(function (d, i) { return { x: cx(i), y: y(d.net || 0) }; });
+    var lineD = moralMonotonePath(netPts);
+    var areaD = lineD + ' L' + moralR1(netPts[n - 1].x) + ',' + moralR1(zero) +
+      ' L' + moralR1(netPts[0].x) + ',' + moralR1(zero) + ' Z';
+    out += '<path class="mt-area-gain" clip-path="url(#moralClipUp)" d="' + areaD + '"></path>' +
+      '<path class="mt-area-loss" clip-path="url(#moralClipDown)" d="' + areaD + '"></path>' +
+      bars;
+    if (n >= 10) {
+      var win = 7, acc = 0, avgPts = [];
       items.forEach(function (d, i) {
-        var pos = Number(d.positive || 0), neg = Number(d.negative || 0);
-        if (pos) { out += '<text class="moral-value gain" x="' + moralR1(gains[i].x) + '" y="' + moralR1(gains[i].y - 9) + '" text-anchor="middle">' + esc(moralFmt(pos)) + '</text>'; }
-        if (neg) { out += '<text class="moral-value loss" x="' + moralR1(losses[i].x) + '" y="' + moralR1(losses[i].y + 16) + '" text-anchor="middle">' + esc(moralFmt(neg)) + '</text>'; }
+        acc += Number(d.net || 0);
+        if (i >= win) { acc -= Number(items[i - win].net || 0); }
+        avgPts.push({ x: cx(i), y: y(acc / Math.min(i + 1, win)) });
       });
+      out += '<path class="mt-avg" d="' + moralMonotonePath(avgPts) + '"></path>';
     }
-    var labStep = n <= 10 ? 1 : Math.ceil(n / 10);
-    var compact = (p === 'week' || p === 'month');  // week/month 只显示日号；term 保留 M/D
+    out += '<path class="mt-line" pathLength="1" d="' + lineD + '"></path>';
     items.forEach(function (d, i) {
-      if (i % labStep !== 0 && i !== n - 1) { return; }
-      if (p === 'week') {
-        var wk = WEEK[(new Date(d.date + 'T00:00:00').getDay() + 6) % 7];
-        out += '<text class="moral-day" x="' + moralR1(cx(i)) + '" y="' + (H - 27) + '" text-anchor="middle">' + esc(wk) + '</text>';
-        out += '<text class="moral-date" x="' + moralR1(cx(i)) + '" y="' + (H - 13) + '" text-anchor="middle">' + esc(moralXLabel(d.date, compact)) + '</text>';
-      } else {
-        out += '<text class="moral-date" x="' + moralR1(cx(i)) + '" y="' + (H - 18) + '" text-anchor="middle">' + esc(moralXLabel(d.date, compact)) + '</text>';
-      }
+      if (n > 14 && i !== peakIdx) { return; }
+      out += '<circle class="mt-dot" cx="' + moralR1(cx(i)) + '" cy="' + moralR1(netPts[i].y) + '" r="2.6"></circle>';
     });
-    var totalCount = items.reduce(function (s, d) { return s + Number(d.count || 0); }, 0);
-    if (!totalCount) {
-      out += '<text class="moral-empty-note" x="' + moralR1(L + iw / 2) + '" y="' + moralR1(zero - 12) + '" text-anchor="middle">该周期暂无已确认的德育事件</text>' +
-        '<text class="moral-empty-sub" x="' + moralR1(L + iw / 2) + '" y="' + moralR1(zero + 12) + '" text-anchor="middle">在「德育台账」登记并确认事件后，这里会自动生成曲线</text>';
+    var step = n <= 8 ? 1 : n <= 14 ? 2 : Math.ceil(n / 8);
+    items.forEach(function (d, i) {
+      if (i % step !== 0 && i !== n - 1) { return; }
+      var cls = 'mt-xlabel' + (i === peakIdx && total ? ' peak' : '');
+      labels += '<text class="' + cls + '" x="' + moralR1(cx(i)) + '" y="' + (H - 10) +
+        '" text-anchor="middle">' + esc(moralShortDate(d.date, period)) + '</text>';
+    });
+    out += labels + dots;
+    if (!total) {
+      out += '<text class="mt-empty" x="' + moralR1(L + iw / 2) + '" y="' + moralR1(zero - 12) +
+        '" text-anchor="middle">该周期暂无已确认的德育事件</text>' +
+        '<text class="mt-empty" x="' + moralR1(L + iw / 2) + '" y="' + moralR1(zero + 12) +
+        '" text-anchor="middle" style="font-size:11px;opacity:.75">在「德育台账」登记并确认事件后，这里会自动生成走势</text>';
     }
-    return out + '</svg>';
+    out += '<line class="mt-cursor" x1="0" y1="' + T + '" x2="0" y2="' + (T + ih) +
+      '" style="display:none"></line>' + hits + '</svg>';
+    S.moralChart = { W: W, L: L, T: T, iw: iw, ih: ih, n: n, slot: slot, items: items, period: period };
+    return out;
   }
-  function moralCategorySvg(items, kind) {
-    if (!items.length) { return empty(kind === 'gain' ? '该周期暂无已确认的加分记录' : '该周期暂无已确认的扣分记录'); }
-    var w = 430, rowH = 52, h = items.length * rowH + 12;
-    var max = Math.max.apply(null, items.map(function (x) { return Math.abs(x.points); }).concat([1]));
-    var out = '<svg class="moral-category-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + (kind === 'gain' ? '得分点类别分析' : '扣分点类别分析') + '">';
-    items.forEach(function (x, i) {
-      var y = 10 + i * rowH, bw = Math.abs(x.points) / max * 188;
-      var label = String(x.category || '其他');
-      var short = label.length > 8 ? label.slice(0, 8) + '…' : label;
-      out += '<g><title>' + esc(label + '：' + moralFmt(x.points) + ' 分，' + x.count + ' 次') + '</title>';
-      out += '<text x="0" y="' + (y + 13) + '" class="moral-cat-label">' + esc(short) + '</text>';
-      out += '<text x="0" y="' + (y + 31) + '" class="moral-cat-count">' + esc(x.count + ' 次') + '</text>';
-      out += '<rect x="116" y="' + (y + 5) + '" width="188" height="16" rx="8" class="moral-cat-track"></rect>';
-      out += '<rect x="116" y="' + (y + 5) + '" width="' + Math.max(3, bw) + '" height="16" rx="8" class="moral-cat-bar ' + kind + '"></rect>';
-      out += '<text x="420" y="' + (y + 19) + '" text-anchor="end" class="moral-cat-value ' + kind + '">' + esc(moralFmt(x.points) + ' 分') + '</text></g>';
+  function moralTrendFootText(items) {
+    if (!items || !items.length) { return '—'; }
+    var active = 0, hi = 0, lo = 0, sum = 0;
+    items.forEach(function (d) {
+      var net = Number(d.net || 0);
+      sum += net;
+      if (Number(d.count || 0) > 0) { active++; }
+      hi = Math.max(hi, net);
+      lo = Math.min(lo, net);
     });
-    return out + '</svg>';
+    return '统计 ' + items.length + ' 天 · 有事件 ' + active + ' 天 · 单日最高 ' + moralFmt(hi) +
+      ' · 单日最低 ' + moralFmt(lo) + ' · 区间净变化 ' + moralFmt(sum) + ' 分';
+  }
+  /* 概览区迷你走势：累计净分，只做氛围与趋势提示 */
+  function moralSpark(items) {
+    var box = $('moralHeroSpark');
+    if (!box) { return; }
+    if (!items || items.length < 2) { box.innerHTML = ''; return; }
+    var w = 132, h = 40, pad = 2, acc = 0;
+    var pts = items.map(function (d, i) {
+      acc += Number(d.net || 0);
+      return { x: pad + i * (w - pad * 2) / (items.length - 1), y: acc };
+    });
+    var min = 0, max = 0;
+    pts.forEach(function (p) { min = Math.min(min, p.y); max = Math.max(max, p.y); });
+    if (min === max) { max = min + 1; }
+    var mapped = pts.map(function (p) {
+      return { x: p.x, y: h - pad - (p.y - min) / (max - min) * (h - pad * 2) };
+    });
+    var d = moralMonotonePath(mapped), last = mapped[mapped.length - 1];
+    box.innerHTML = '<path class="fill" d="' + d + ' L' + moralR1(last.x) + ',' + (h - pad) +
+      ' L' + moralR1(mapped[0].x) + ',' + (h - pad) + ' Z"></path>' +
+      '<path class="line" d="' + d + '"></path>' +
+      '<circle cx="' + moralR1(last.x) + '" cy="' + moralR1(last.y) + '" r="2.2"></circle>';
+  }
+  function renderMoralTrend(items, period) {
+    var box = $('moralDailyChart');
+    if (!box) { return; }
+    box.innerHTML = moralTrendSvg(items, period, box.clientWidth || 900);
+    var foot = $('moralTrendFoot');
+    if (foot) { foot.textContent = moralTrendFootText(items); }
+    moralBindTrend();
+  }
+  function moralBindTrend() {
+    var box = $('moralDailyChart'), tip = $('moralTip');
+    if (!box || !tip || box.dataset.bound === '1') { return; }
+    box.dataset.bound = '1';
+    var lastIdx = -1;
+    function hide() {
+      tip.hidden = true;
+      lastIdx = -1;
+      var cur = box.querySelector('.mt-cursor');
+      if (cur) { cur.style.display = 'none'; }
+    }
+    box.addEventListener('pointerleave', hide);
+    box.addEventListener('pointermove', function (e) {
+      var geo = S.moralChart, svg = box.querySelector('svg');
+      if (!geo || !svg) { return; }
+      var rect = svg.getBoundingClientRect();
+      var scale = rect.width / geo.W;
+      if (!scale) { return; }
+      var idx = Math.floor(((e.clientX - rect.left) / scale - geo.L) / geo.slot);
+      idx = Math.max(0, Math.min(geo.n - 1, idx));
+      var cur = svg.querySelector('.mt-cursor');
+      if (cur) {
+        cur.style.display = '';
+        cur.setAttribute('transform', 'translate(' + moralR1(geo.L + (idx + .5) * geo.slot) + ',0)');
+      }
+      if (idx !== lastIdx) {
+        lastIdx = idx;
+        var d = geo.items[idx];
+        var parts = String(d.date).split('-');
+        var title = parts.length === 3 ? (Number(parts[1]) + ' 月 ' + Number(parts[2]) + ' 日') : d.date;
+        tip.innerHTML = '<b>' + esc(title + ' · ' + WEEK[(new Date(d.date + 'T00:00:00').getDay() + 6) % 7]) + '</b>' +
+          '<span class="t-gain">得分 ' + esc(moralFmt(Number(d.positive || 0))) + '</span>' +
+          '<span class="t-loss">扣分 ' + esc(moralFmt(Number(d.negative || 0))) + '</span>' +
+          '<span>净变化 ' + esc(moralFmt(Number(d.net || 0))) + ' · ' + esc(d.count || 0) + ' 条</span>';
+      }
+      var wrap = box.parentNode.getBoundingClientRect();
+      var px = e.clientX - wrap.left;
+      px = Math.max(86, Math.min(wrap.width - 86, px));
+      tip.hidden = false;
+      tip.style.left = px + 'px';
+      tip.style.top = (rect.top - wrap.top + 6) + 'px';
+    });
+  }
+  function moralCategoryBars(items, kind) {
+    if (!items || !items.length) {
+      return '<div class="empty">' + (kind === 'gain' ? '该周期暂无已确认的加分记录' : '该周期暂无已确认的扣分记录') + '</div>';
+    }
+    var total = 0, max = 1;
+    items.forEach(function (x) {
+      var v = Math.abs(Number(x.points || 0));
+      total += v;
+      max = Math.max(max, v);
+    });
+    total = total || 1;
+    return items.map(function (x) {
+      var pts = Math.abs(Number(x.points || 0));
+      var width = Math.max(5, Math.round(pts / max * 100));
+      var share = Math.round(pts / total * 100);
+      return '<div class="moral-bar-row">' +
+        '<div class="moral-bar-top"><span class="moral-bar-name">' + esc(x.category || '其他') + '</span>' +
+        '<span class="moral-bar-val ' + kind + '">' + esc((kind === 'gain' ? '+' : '−') + pts) + ' 分</span></div>' +
+        '<div class="moral-bar-track"><i class="' + kind + '" style="width:' + width + '%"></i></div>' +
+        '<div class="moral-bar-meta"><span>' + esc(x.count || 0) + ' 次</span><span>占比 ' + share + '%</span></div>' +
+        '</div>';
+    }).join('');
   }
   function moralScoreStyle(score) {
     var delta = score - 100;
@@ -1411,6 +1966,12 @@
       $('moralStrip').innerHTML = ''; $('moralDailyChart').innerHTML = empty('德育图表暂不可用');
       $('moralGainChart').innerHTML = ''; $('moralLossChart').innerHTML = '';
       $('moralPending').innerHTML = empty('德育数据暂不可用'); $('moralStudentCards').innerHTML = empty('学生量化数据暂不可用');
+      $('moralOverviewMeta').textContent = '数据暂不可用，请稍后重试';
+      $('moralNetValue').textContent = '—';
+      $('moralNetValue').className = '';
+      $('moralNetNote').textContent = '基准 100 分';
+      $('moralHeroSpark').innerHTML = '';
+      $('moralTrendFoot').textContent = '—';
       badge('moralPendingBadge', '不可用', 'danger');
     } else {
       S.moralMonth = (d.start || '').slice(0, 7);
@@ -1418,18 +1979,31 @@
       S.moralTerms = d.terms || S.moralTerms;
       $('moralPeriod').innerHTML = '<b>' + esc(d.period_title || d.period_label || '本月') + '</b>' +
         '<span>' + esc(d.start + ' — ' + d.end) + ' · ' + d.size + ' 人 · 基准 100 分</span>';
-      $('moralOverviewTitle').textContent = (d.period_title || d.period_label || '本月') + '班级量化脉搏';
+      $('moralOverviewTitle').textContent = (d.period_title || d.period_label || '本月') + '班级德育量化';
+      $('moralOverviewMeta').textContent = '统计区间 ' + d.start + ' — ' + d.end + ' · 全班 ' + d.size +
+        ' 人 · 已确认 ' + d.confirmed_count + ' 条事件';
       moralSyncAnchor(d);
+      var delta = Number(d.week_delta || 0);
+      var netEl = $('moralNetValue');
+      netEl.innerHTML = esc(moralFmt(delta)) + '<small> 分</small>';
+      netEl.className = delta > 0 ? 'gain' : delta < 0 ? 'loss' : '';
+      $('moralNetNote').textContent = '已确认 ' + d.confirmed_count + ' 条 · 基准 100 分';
+      moralSpark(d.daily || []);
+      var gainCount = 0, lossCount = 0;
+      (d.positive_categories || []).forEach(function (x) { gainCount += Number(x.count || 0); });
+      (d.negative_categories || []).forEach(function (x) { lossCount += Number(x.count || 0); });
       $('moralStrip').innerHTML =
-        '<div class="m"><span>' + esc(d.period_label || '本月') + '净变化</span><b>' + moralFmt(d.week_delta) + '<small> 分</small></b></div>' +
-        '<div class="m"><span>得分</span><b class="gain">' + moralFmt(d.positive_points) + '<small> 分</small></b></div>' +
-        '<div class="m"><span>扣分</span><b class="loss">' + moralFmt(d.negative_points) + '<small> 分</small></b></div>' +
-        '<div class="m"><span>已确认事件</span><b>' + d.confirmed_count + '<small> 条</small></b></div>' +
-        '<div class="m"><span>待确认事件</span><b>' + (d.pending || []).length + '<small> 条</small></b></div>';
-      $('moralDailyChart').innerHTML = moralDailySvg(d.daily || [], d.period || S.moralPeriod);
-      badge('moralDailyBadge', d.size + ' 人 · ' + (d.period_title || d.period_label || ''), '');
-      $('moralGainChart').innerHTML = moralCategorySvg(d.positive_categories || [], 'gain');
-      $('moralLossChart').innerHTML = moralCategorySvg(d.negative_categories || [], 'loss');
+        '<div class="moral-metric"><span>加分合计</span><b class="gain">' + moralFmt(d.positive_points) +
+          '<small> 分</small></b><em>' + gainCount + ' 次正向事件</em></div>' +
+        '<div class="moral-metric"><span>扣分合计</span><b class="loss">' + moralFmt(d.negative_points) +
+          '<small> 分</small></b><em>' + lossCount + ' 次负向事件</em></div>' +
+        '<div class="moral-metric"><span>已确认事件</span><b>' + d.confirmed_count +
+          '<small> 条</small></b><em>计入班级量化</em></div>' +
+        '<div class="moral-metric"><span>待确认事件</span><b>' + (d.pending || []).length +
+          '<small> 条</small></b><em>确认后计入</em></div>';
+      renderMoralTrend(d.daily || [], d.period || S.moralPeriod);
+      $('moralGainChart').innerHTML = moralCategoryBars(d.positive_categories || [], 'gain');
+      $('moralLossChart').innerHTML = moralCategoryBars(d.negative_categories || [], 'loss');
       badge('moralGainBadge', (d.positive_categories || []).length + ' 类', 'ok');
       badge('moralLossBadge', (d.negative_categories || []).length + ' 类', (d.negative_categories || []).length ? 'danger' : 'ok');
       renderMoralStudents();
@@ -1490,8 +2064,266 @@
       }).join('') + '</tbody></table>' : empty('暂无转介回执');
   }
 
+  /* ---------------- 课堂天地（只读课程表） ---------------- */
+  async function loadTimetable() {
+    var grid = $('ttGrid');
+    var kpis = $('ttKpis');
+    if (!grid) { return; }
+    grid.innerHTML = '<div class="loading">加载中…</div>';
+    var d = await api('/api/v1/timetable/class-view?session_id=' + encodeURIComponent(S.sid) +
+      (S.cid ? '&class_id=' + encodeURIComponent(S.cid) : ''));
+    if (!d) {
+      grid.innerHTML = empty('课程表加载失败，请稍后重试');
+      return;
+    }
+    // 标题
+    $('ttTitle').textContent = (d.class_name || d.class_id || '') + ' 班课程表';
+    $('ttTerm').textContent = d.term || '';
+
+    var weekdays = d.weekdays || WEEK;
+    var teachingPeriods = d.teaching_periods || d.periods || [];
+    var slots = d.slots || [];
+
+    if (!teachingPeriods.length) {
+      grid.innerHTML = empty('本学期尚未配置上课时间表，请联系教务处');
+      kpis.innerHTML = '';
+      return;
+    }
+
+    // 构建格位查找: (weekday, period) -> slot
+    var slotMap = {};
+    for (var si = 0; si < slots.length; si++) {
+      var s = slots[si];
+      slotMap[(s.weekday) + ',' + (s.period)] = s;
+    }
+
+    // 按上午/下午/晚上分类 period
+    function classifyPeriod(p) {
+      var kind = (p.kind || '').toLowerCase();
+      var label = p.label || '';
+      var start = p.start || '';
+      if (kind === 'morning_study' || label.indexOf('早自习') >= 0) return 'morning';
+      if (kind === 'evening_study' || label.indexOf('晚自习') >= 0) return 'evening';
+      // 兜底: 开始时间
+      if (start) {
+        var h = parseInt(start.split(':')[0], 10);
+        if (h < 12) return 'morning';
+        if (h < 17) return 'afternoon';
+        return 'evening';
+      }
+      // 按 period 编号兜底
+      var per = parseInt(p.period, 10);
+      if (per <= 5) return 'morning';
+      if (per <= 9) return 'afternoon';
+      return 'evening';
+    }
+
+    // 分类 periods
+    var buckets = { morning: [], afternoon: [], evening: [] };
+    for (var pi = 0; pi < teachingPeriods.length; pi++) {
+      teachingPeriods[pi]._cat = classifyPeriod(teachingPeriods[pi]);
+      buckets[teachingPeriods[pi]._cat].push(teachingPeriods[pi]);
+    }
+
+    // 构建 CSS Grid
+    // 列: [分类, 节次, 时间] + 7个星期 = 10列
+    // 行: 表头行 + 上午N行 + 下午N行 + 晚上N行
+    var totalRows = 1 + buckets.morning.length + buckets.afternoon.length + buckets.evening.length;
+
+    var colTemplate = '48px 64px 88px repeat(' + weekdays.length + ', 1fr)';
+    var parts = [];
+
+    // Row 0: 表头
+    parts.push('<div class="tt-cell head" style="grid-area:1/1/2/4">节次</div>');
+    for (var wi = 0; wi < weekdays.length; wi++) {
+      parts.push('<div class="tt-cell head" style="grid-area:1/' + (wi + 4) + '">' +
+        esc(weekdays[wi]) + '</div>');
+    }
+
+    // 分类区域
+    var catLabels = { morning: '上午', afternoon: '下午', evening: '晚上' };
+    var rowIdx = 2; // 从第2行开始
+    var rowSpanCount = { morning: buckets.morning.length, afternoon: buckets.afternoon.length, evening: buckets.evening.length };
+
+    ['morning', 'afternoon', 'evening'].forEach(function (cat) {
+      var ps = buckets[cat];
+      if (!ps.length) return;
+      // 分类列 (跨越该分类的所有行)
+      var spanClass = 'span-' + cat;
+      parts.push('<div class="tt-cell cat-label ' + spanClass + '" style="grid-area:' + rowIdx + '/1">' +
+        catLabels[cat] + '</div>');
+
+      for (var ci = 0; ci < ps.length; ci++) {
+        var period = ps[ci];
+        var currentRow = rowIdx + ci;
+        // 节次名称
+        parts.push('<div class="tt-cell period-label" style="grid-area:' + currentRow + '/2">' +
+          esc(period.label || ('第' + period.period + '节')) + '</div>');
+        // 时间
+        var timeStr = (period.start || '') + (period.end ? '—' + period.end : '');
+        parts.push('<div class="tt-cell time" style="grid-area:' + currentRow + '/3">' + esc(timeStr) + '</div>');
+        // 星期格位
+        for (var wj = 0; wj < weekdays.length; wj++) {
+          var slotKey = (wj + 1) + ',' + period.period;
+          var slot = slotMap[slotKey];
+          var area = currentRow + '/' + (wj + 4);
+          if (slot && slot.subject) {
+            parts.push('<div class="tt-cell" style="grid-area:' + area + '">' +
+              '<div class="tt-course">' + esc(slot.subject) + '</div>' +
+              (slot.teacher_name ? '<div class="tt-teacher">' + esc(slot.teacher_name) + '</div>' : '') +
+              '</div>');
+          } else {
+            parts.push('<div class="tt-cell empty" style="grid-area:' + area + '">—</div>');
+          }
+        }
+      }
+      rowIdx += ps.length;
+    });
+
+    grid.style.gridTemplateColumns = colTemplate;
+    grid.innerHTML = parts.join('');
+
+    // KPIs
+    var totalSlots = slots.filter(function (s) { return s.subject; }).length;
+    var subjectSet = {};
+    for (var i = 0; i < slots.length; i++) {
+      if (slots[i].subject) subjectSet[slots[i].subject] = true;
+    }
+    var subjectCount = Object.keys(subjectSet).length;
+    var teacherSet = {};
+    for (var j = 0; j < slots.length; j++) {
+      if (slots[j].teacher_name) teacherSet[slots[j].teacher_name] = true;
+    }
+    var teacherCount = Object.keys(teacherSet).length;
+    // 每天课程数
+    var perDay = {};
+    for (var k = 0; k < slots.length; k++) {
+      if (slots[k].subject) {
+        var wdk = slots[k].weekday;
+        perDay[wdk] = (perDay[wdk] || 0) + 1;
+      }
+    }
+    var maxDay = 0;
+    for (var wk in perDay) if (perDay[wk] > maxDay) maxDay = perDay[wk];
+    kpis.innerHTML =
+      '<div class="tt-kpi"><div class="k">本周总课时</div><div class="v">' + totalSlots +
+      '</div><div class="s">节</div></div>' +
+      '<div class="tt-kpi"><div class="k">科目数</div><div class="v">' + subjectCount +
+      '</div><div class="s">门</div></div>' +
+      '<div class="tt-kpi"><div class="k">任课教师</div><div class="v">' + teacherCount +
+      '</div><div class="s">人</div></div>' +
+      '<div class="tt-kpi"><div class="k">最高单日</div><div class="v">' + maxDay +
+      '</div><div class="s">节</div></div>';
+  }
+
   /* ---------------- 家校协同 ---------------- */
+  async function loadFamilyStudents() {
+    var sel = $('famStudent');
+    if (!sel) { return; }
+    var d = await api('/api/v1/files/family/students?class_id=' + encodeURIComponent(S.cid));
+    var items = d ? (d.items || []) : [];
+    sel.innerHTML = '<option value="">选择学生</option>' + items.map(function (x) {
+      return '<option value="' + esc(x.student_id) + '">' + esc((x.student_no || '') + ' ' + (x.name || '')) +
+        '</option>';
+    }).join('');
+  }
+
+  async function loadFamilyShares() {
+    var list = $('famShareList');
+    if (!list) { return; }
+    var d = await api('/api/v1/files/family/shares?class_id=' + encodeURIComponent(S.cid));
+    var items = d ? (d.items || []) : null;
+    if (!items) { list.innerHTML = empty('分享列表加载失败'); badge('famShareBadge', '不可用', 'danger'); return; }
+    badge('famShareBadge', items.length ? items.length + ' 条' : '暂无', items.length ? '' : 'ok');
+    var nameOf = {};
+    var stu = await api('/api/v1/files/family/students?class_id=' + encodeURIComponent(S.cid));
+    ((stu && stu.items) || []).forEach(function (x) { nameOf[x.student_id] = x.name; });
+    list.innerHTML = items.length ?
+      '<table><thead><tr><th>学生</th><th>类别</th><th>标题</th><th>状态</th><th>操作</th></tr></thead><tbody>' +
+      items.map(function (x) {
+        var st = x.status === 'visible' ? '家长可见' : (x.status === 'hidden' ? '学生已隐藏' : '已撤回');
+        return '<tr><td>' + esc(nameOf[x.student_id] || x.student_id) + '</td><td>' +
+          esc(x.category_label || x.category) + '</td><td>' + esc(x.title) + '</td><td><span class="tag">' +
+          esc(st) + '</span></td><td>' + (x.status === 'revoked' ? '—' :
+          '<button type="button" class="btn sm" data-revoke-share="' + esc(x.id) + '">撤回</button>') +
+          '</td></tr>';
+      }).join('') + '</tbody></table>' : empty('还没有发布给家长的分享');
+  }
+
+  async function loadFamilyScoreRequests() {
+    var box = $('famScoreBody');
+    if (!box) { return; }
+    var d = await api('/api/v1/files/family/score-requests?class_id=' + encodeURIComponent(S.cid));
+    var items = d ? (d.items || []) : null;
+    if (!items) { box.innerHTML = empty('申请列表加载失败'); badge('famScoreBadge', '不可用', 'danger'); return; }
+    badge('famScoreBadge', items.length ? items.length + ' 条' : '暂无', items.length ? '' : 'ok');
+    box.innerHTML = items.length ?
+      '<table><thead><tr><th>学生</th><th>家长申请</th><th>状态</th><th>操作</th></tr></thead><tbody>' +
+      items.map(function (x) {
+        var ops = x.status === 'pending_teacher' ?
+          '<button type="button" class="btn sm" data-score-decide="' + esc(x.id) + '" data-approve="1">确认转达</button> ' +
+          '<button type="button" class="btn sm ghost" data-score-decide="' + esc(x.id) +
+          '" data-approve="0">驳回</button>' : '—';
+        return '<tr><td>' + esc(x.student_masked || x.student_id) + '</td><td>' +
+          esc(x.reason || '—') + '</td><td><span class="tag">' + esc(x.status_label) +
+          '</span></td><td>' + ops + '</td></tr>';
+      }).join('') + '</tbody></table>' : empty('暂无家长成绩查看申请');
+  }
+
+  async function publishFamilyShare() {
+    var student = $('famStudent').value;
+    var title = ($('famShareTitle').value || '').trim();
+    var content = ($('famShareContent').value || '').trim();
+    if (!student) { toast('请选择学生'); return; }
+    if (!title && !content) { toast('请填写标题或内容'); return; }
+    var days = Number($('famShareDays').value || 0);
+    var d = await api('/api/v1/files/family/shares', {
+      class_id: S.cid, student_id: student,
+      category: $('famShareCategory').value,
+      title: title, content: content, days: days || null
+    });
+    if (d) {
+      toast('已发布给家长');
+      $('famShareTitle').value = '';
+      $('famShareContent').value = '';
+      loadFamilyShares();
+    }
+  }
+
+  async function loadFamilyLeaves() {
+    var box = $('famLeaveBody');
+    if (!box) { return; }
+    var d = await api('/api/v1/leave/list?class_id=' + encodeURIComponent(S.cid));
+    var items = d ? (d.items || []) : null;
+    if (!items) { box.innerHTML = empty('请假列表加载失败'); badge('famLeaveBadge', '不可用', 'danger'); return; }
+    var counts = (d && d.counts) || {};
+    badge('famLeaveBadge', counts.pending ? counts.pending + ' 待审批' : '暂无待审批',
+      counts.pending ? 'warn' : 'ok');
+    box.innerHTML = items.length ?
+      '<table><thead><tr><th>学生</th><th>类型</th><th>起止</th><th>事由</th><th>状态</th><th>操作</th></tr></thead><tbody>' +
+      items.map(function (x) {
+        var ops = x.status === 'pending' ?
+          '<button type="button" class="btn sm" data-leave-decide="' + esc(x.id) + '" data-approve="1">通过</button> ' +
+          '<button type="button" class="btn sm ghost" data-leave-decide="' + esc(x.id) +
+          '" data-approve="0">不通过</button>' : '—';
+        var cls = x.status === 'approved' ? 'ok' : (x.status === 'pending' ? 'warn' : '');
+        return '<tr><td>' + esc(x.student_name || x.student_id) + '</td><td>' + esc(x.leave_type) +
+          '</td><td>' + esc(x.date_from) + ' ~ ' + esc(x.date_to) + '（' + esc(x.days) + ' 天）' +
+          '</td><td>' + esc((x.reason || '—').slice(0, 40)) + '</td><td><span class="tag ' + cls +
+          '">' + esc(x.status_label) + '</span></td><td>' + ops + '</td></tr>';
+      }).join('') + '</tbody></table>' : empty('暂无家长请假申请');
+  }
+
+  async function decideLeave(id, approve) {
+    var d = await api('/api/v1/leave/decide', { id: id, approve: approve });
+    if (d) { toast(approve ? '已通过' : '已标记不通过'); loadFamilyLeaves(); }
+  }
+
   async function loadFamily() {
+    loadFamilyStudents();
+    loadFamilyShares();
+    loadFamilyScoreRequests();
+    loadFamilyLeaves();
     var d = await api('/api/v1/todo/list?session_id=' + encodeURIComponent(S.sid));
     var items = d ? (d.items || []).filter(function (x) { return x.kind === 'notify'; }) : null;
     if (!items) { $('famBody').innerHTML = empty('沟通记录加载失败'); badge('famBadge', '不可用', 'danger'); return; }
@@ -1597,6 +2429,10 @@
     }
     var gadd = e.target.closest('[data-growth-add]');
     if (gadd) { growthOpen(); return; }
+    if (e.target.closest('#dormBriefEntryBtn')) {
+      window.open('/api/v1/dorm/brief/entry', '_blank');
+      return;
+    }
     var certAdd = e.target.closest('[data-cert-add]');
     if (certAdd) { certOpen(); return; }
     var reportButton = e.target.closest('[data-report-open],[data-report-generate],[data-report-save],[data-report-publish]');
@@ -1669,7 +2505,45 @@
   $('btnArchive').addEventListener('click', archive);
   $('btnFocusAdd').addEventListener('click', addFocus);
   $('logout').addEventListener('click', function () { location.href = '/api/v1/logout'; });
+  /* 课堂天地 · 刷新与导出 */
+  $('ttRefresh') && $('ttRefresh').addEventListener('click', loadTimetable);
+  $('ttExportXlsx') && $('ttExportXlsx').addEventListener('click', function () {
+    if (!S.cid) { toast('未绑定班级'); return; }
+    window.open('/api/v1/timetable/export-xlsx?session_id=' + encodeURIComponent(S.sid) +
+      '&class_id=' + encodeURIComponent(S.cid), '_blank');
+  });
+  $('ttExportPdf') && $('ttExportPdf').addEventListener('click', function () {
+    if (!S.cid) { toast('未绑定班级'); return; }
+    window.open('/api/v1/timetable/export-pdf?session_id=' + encodeURIComponent(S.sid) +
+      '&class_id=' + encodeURIComponent(S.cid), '_blank');
+  });
   $('famSubmit').addEventListener('click', submitFamily);
+  $('famSharePublish').addEventListener('click', publishFamilyShare);
+  document.addEventListener('click', async function (e) {
+    var revoke = e.target.closest('[data-revoke-share]');
+    if (revoke) {
+      if (!confirm('撤回后家长立即不可见，确定？')) { return; }
+      var r = await api('/api/v1/files/family/shares/' +
+        encodeURIComponent(revoke.dataset.revokeShare), null, 'DELETE');
+      if (r) { toast('已撤回'); loadFamilyShares(); }
+      return;
+    }
+    var decide = e.target.closest('[data-score-decide]');
+    if (decide) {
+      var approve = decide.dataset.approve === '1';
+      if (!confirm(approve ? '确认转达给学生本人同意？' : '驳回该申请？')) { return; }
+      var d = await api('/api/v1/files/family/score-requests/' +
+        encodeURIComponent(decide.dataset.scoreDecide) + '/decide', { approve: approve });
+      if (d) { toast(approve ? '已转达学生' : '已驳回'); loadFamilyScoreRequests(); }
+      return;
+    }
+    var leaveBtn = e.target.closest('[data-leave-decide]');
+    if (leaveBtn) {
+      var ok = leaveBtn.dataset.approve === '1';
+      if (!confirm(ok ? '通过该请假申请？' : '将该请假申请标记为不通过？')) { return; }
+      decideLeave(leaveBtn.dataset.leaveDecide, ok);
+    }
+  });
   $('gmClose').addEventListener('click', growthClose);
   $('gmCancel').addEventListener('click', growthClose);
   $('gmSubmit').addEventListener('click', growthSubmit);
@@ -1742,6 +2616,32 @@
     if (this.value === 'custom') { $('spaceGroupsCustom').focus(); }
   });
 
+  /* 每日归寝情况（安防系统简报）：出勤视图加载时同步刷新 */
+  async function loadDormBrief() {
+    if (!S.cid) { return; }
+    var body = $('dormBriefBody'), badge = $('dormBriefBadge');
+    if (!body) { return; }
+    var d = await api('/api/v1/dorm/brief/latest?class_id=' + encodeURIComponent(S.cid));
+    if (!d) { body.innerHTML = '<div class="empty">暂不可用</div>'; return; }
+    if (!d.date) {
+      badge.textContent = '暂无数据';
+      body.innerHTML = '<div class="empty">尚未接收安防系统归寝简报，可点击右上角「归寝简报录入」手动录入。</div>';
+      return;
+    }
+    var s = d.summary || {};
+    badge.textContent = d.date + ' · 共 ' + (s.total || 0) + ' 人';
+    var rows = (d.records || []).map(function (r) {
+      var cls = r.status === 'unreturned' ? 'danger' : (r.status === 'late' ? 'warn' : 'ok');
+      var label = r.status_label || r.status;
+      return '<tr><td>' + esc(r.student_id) + '</td><td><span class="badge ' + cls + '">' + esc(label) + '</span></td><td>' + esc(r.time || '') + '</td><td>' + esc(r.source || '') + '</td></tr>';
+    }).join('');
+    body.innerHTML =
+      '<div class="dorm-brief-summary">已归寝 ' + (s.returned || 0) +
+      ' · 迟归 ' + (s.late || 0) + ' · <b>未归寝 ' + (s.unreturned || 0) + '</b></div>' +
+      (rows ? '<table class="dorm-brief-table"><thead><tr><th>学号</th><th>状态</th><th>时间</th><th>来源</th></tr></thead><tbody>' + rows + '</tbody></table>'
+            : '<div class="empty">当日无归寝明细</div>');
+  }
+
   document.addEventListener('click', function (e) {
     var pick = e.target.closest('[data-pick]');
     if (pick) {
@@ -1806,7 +2706,8 @@
 
   /* ---------------- 路由 ---------------- */
   var LOAD = { home: loadHome, students: loadStudents, space: loadSpace, attendance: loadAttendance,
-    learning: loadLearning, moral: loadMoral, affairs: loadAffairs, family: loadFamily, data: loadData };
+    learning: loadLearning, moral: loadMoral, affairs: loadAffairs, timetable: loadTimetable,
+    family: loadFamily, data: loadData };
   function show(name) {
     if (!S.canViewStudents && name !== 'home' && name !== 'data') { return; }
     if (name === 'data' && !S.canViewData) { return; }
@@ -1824,6 +2725,17 @@
   $('nav').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-view]');
     if (b) { show(b.dataset.view); }
+  });
+  /* 德育走势图随容器宽度自适应；防抖重绘，避免频繁布局 */
+  var moralResizeTimer = null;
+  window.addEventListener('resize', function () {
+    if (S.view !== 'moral' || !S.moralData) { return; }
+    clearTimeout(moralResizeTimer);
+    moralResizeTimer = setTimeout(function () {
+      if (S.view === 'moral' && S.moralData) {
+        renderMoralTrend(S.moralData.daily || [], S.moralData.period || S.moralPeriod);
+      }
+    }, 180);
   });
 
   async function boot() {

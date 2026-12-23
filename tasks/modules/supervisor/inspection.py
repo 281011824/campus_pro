@@ -286,6 +286,8 @@ def create_record(operator, operator_category, item_code, class_id=None, student
 
     grade = str(item.get("grade") or "")
     day = _day(event_date)
+    if day > _today():
+        raise ValueError("巡查日期不能晚于今天")
     note_text = str(note or "").strip()
     now = db.now()
     rid = db.uid("ir_")
@@ -310,12 +312,13 @@ def create_record(operator, operator_category, item_code, class_id=None, student
         stmts.append((
             "INSERT INTO dom_behavior"
             "(id,ts,class_id,student_id,event_date,polarity,category,points,status,"
-            "fact,source,confirmed_by,confirmed_at) "
-            "VALUES(?,?,?,?,?,?,?,?,'confirmed',?,?,?,?)",
+            "fact,source,recorded_by,confirmed_by,confirmed_at) "
+            "VALUES(?,?,?,?,?,?,?,?,'confirmed',?,?,?,?,?)",
             (moral_event_id, now, cid, sid, day,
              "negative" if item["points"] < 0 else "positive",
              item["name"], item["points"], fact[:200],
-             _source_of(operator_category), str(operator or ""), now),
+             _source_of(operator_category), str(operator or ""),
+             str(operator or ""), now),
         ))
     db.exec_many(stmts)
 
@@ -421,10 +424,13 @@ def _get_record(record_id):
     return _present(dict(row)) if row else None
 
 
-def list_records(event_date=None, category="", operator=None, limit=50):
-    """查询记录：默认今天；可按类别、记录人过滤。"""
-    day = _day(event_date)
-    where, args = ["r.event_date=?"], [day]
+def list_records(event_date=None, category="", operator=None, limit=50, any_date=False):
+    """查询记录：默认今天；any_date=True 时不限日期（用于本人历史记录），可按类别、记录人过滤。"""
+    where, args = [], []
+    if not any_date:
+        day = _day(event_date)
+        where.append("r.event_date=?")
+        args.append(day)
     category = str(category or "").strip()
     if category:
         if category not in CATEGORIES:
@@ -441,20 +447,32 @@ def list_records(event_date=None, category="", operator=None, limit=50):
         limit = 50
     limit = max(1, min(200, limit))
     args.append(limit)
-    rows = db.q(_RECORD_SELECT + "WHERE " + " AND ".join(where) +
+    where_clause = ("WHERE " + " AND ".join(where)) if where else ""
+    rows = db.q(_RECORD_SELECT + where_clause +
                 " ORDER BY r.ts DESC, r.id DESC LIMIT ?", tuple(args))
     return [_present(dict(r)) for r in rows]
 
 
+def void_denied_reason(record, viewer, viewer_category, is_admin, is_deyu):
+    """不可撤回的原因；可撤回时返回空串。
+
+    规则：管理员 / 政教处可撤回任意有效记录；普通教官、寝管仅可撤回
+    本人当日（event_date 等于服务器今天）的记录。
+    """
+    if not record or str(record.get("status") or "") != "effective":
+        return "该记录已撤回"
+    if is_admin or is_deyu:
+        return ""
+    if str(record.get("operator") or "") != str(viewer or ""):
+        return "仅记录创建人可撤回本人记录"
+    if str(record.get("event_date") or "") != _today():
+        return "非当日记录仅政教处可撤回"
+    return ""
+
+
 def can_void(record, viewer, viewer_category, is_admin, is_deyu):
     """是否可撤回：管理员 / 政教处任意记录，本人仅当日记录。"""
-    if not record or str(record.get("status") or "") != "effective":
-        return False
-    if is_admin or is_deyu:
-        return True
-    if str(record.get("operator") or "") != str(viewer or ""):
-        return False
-    return str(record.get("event_date") or "") == _today()
+    return void_denied_reason(record, viewer, viewer_category, is_admin, is_deyu) == ""
 
 
 def summary_today(event_date=None):

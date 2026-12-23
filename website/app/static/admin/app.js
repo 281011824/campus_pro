@@ -355,7 +355,7 @@
       // 汇总类别选项
       var set = {};
       (d.items || []).forEach(function (it) { if (it.category) set[it.category] = 1; });
-      ["教师", "领导", "行政", "政教处", "教官", "寝管", "教官寝管"].forEach(function (c) { set[c] = 1; });
+      ["教师", "领导", "行政", "政教处", "教务处", "教官", "寝管", "教官寝管"].forEach(function (c) { set[c] = 1; });
       var sel = $("tCategory"), cur = sel.value;
       sel.innerHTML = '<option value="">全部类别</option>' +
         Object.keys(set).sort().map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + '</option>'; }).join("");
@@ -400,7 +400,7 @@
         { name: "dept", label: "部门", value: it.dept || "" },
         { name: "post_name", label: "职务", value: it.post_name || "" },
         { name: "category", label: "类别", type: "select", value: it.category || "教师",
-          options: [{ v: "教师", t: "教师" }, { v: "领导", t: "领导" }, { v: "行政", t: "行政" }, { v: "政教处", t: "政教处" }, { v: "教官", t: "教官" }, { v: "寝管", t: "寝管" }, { v: "教官寝管", t: "教官寝管" }, { v: "其他", t: "其他" }] },
+          options: [{ v: "教师", t: "教师" }, { v: "领导", t: "领导" }, { v: "行政", t: "行政" }, { v: "政教处", t: "政教处" }, { v: "教务处", t: "教务处" }, { v: "教官", t: "教官" }, { v: "寝管", t: "寝管" }, { v: "教官寝管", t: "教官寝管" }, { v: "其他", t: "其他" }] },
         { name: "status", label: "状态", type: "select", value: it.status || "本校",
           options: [{ v: "本校", t: "本校" }, { v: "停用", t: "停用" }] },
         { name: "is_headteacher", label: "指定为班主任（勾选后可被班级绑定）",

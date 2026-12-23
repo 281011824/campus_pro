@@ -4,9 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>班主任工作台 · 京山市中等职业技术学校</title>
-<link rel="stylesheet" href="/static/head_teacher_workbench/app.css?v=20261125modal9">
+<link rel="stylesheet" href="/static/head_teacher_workbench/app.css?v=20261213timetable1">
+<link rel="stylesheet" href="/static/head_teacher_workbench/attendance.css?v=20261126moral1">
+<link rel="stylesheet" href="/static/head_teacher_workbench/moral.css?v=20261126moral1">
+<link rel="stylesheet" href="/static/notifications/notif.css?v=20261128n1">
 <script src="/static/vendor/jquery/jquery.min.js"></script>
-<script src="/static/head_teacher_workbench/app.js?v=20261125modal7"></script>
 </head>
 <body>
 <div class="app">
@@ -27,6 +29,7 @@
       <button type="button" data-view="learning">学情预警</button>
       <button type="button" data-view="moral">德育量化</button>
       <button type="button" data-view="affairs">班务减负</button>
+      <button type="button" data-view="timetable">课堂天地</button>
       <button type="button" data-view="family">家校协同</button>
       <button type="button" data-view="data">数据备份</button>
     </nav>
@@ -35,6 +38,14 @@
         <span class="avatar" id="avatar">班</span>
         <div><b id="userName">加载中…</b><small id="userRole"></small></div>
       </div>
+      {% if can_switch_both %}
+      <div style="margin-top:10px">
+        <a class="side-link" href="/api/teacher?set_view=teacher"
+           title="你同时拥有任课教师角色，点击切换到任课教师工作台">
+          🎓 切换至 任课教师工作台
+        </a>
+      </div>
+      {% endif %}
       <button type="button" class="logout" id="logout">退出登录</button>
     </div>
   </aside>
@@ -46,6 +57,7 @@
         <p id="pageSub">今日待办 · 班级态势 · 重点学生 · 科任反馈</p>
       </div>
       <div class="top-right">
+        <span id="notif-bell"></span>
         <span class="class-chip" id="classChip">—</span>
         <span class="today" id="today"></span>
       </div>
@@ -118,6 +130,7 @@
               <button type="button" class="btn ghost" data-import="students">导入名册</button>
               <button type="button" class="btn ghost" data-export="students">导出名册</button>
               <button type="button" class="btn primary" data-growth-add>+ 随手记</button>
+              <button type="button" class="btn ghost" id="dormBriefEntryBtn">归寝简报录入</button>
             </div>
           </div>
           <div class="ga-filters" id="gaFilters"></div>
@@ -186,26 +199,120 @@
 
       <!-- 出勤统计 -->
       <section class="view" id="view-attendance">
-        <div class="kpis kpis-3" id="attKpis"></div>
-        <div class="card">
-          <div class="card-head"><h2>本周出勤趋势</h2><span class="badge" id="attBadge">—</span></div>
-          <div class="card-body flush" id="attBody"><div class="loading">加载中…</div></div>
+        <div class="att-hero">
+          <div class="att-hero-text">
+            <div class="att-kicker">ATTENDANCE GOVERNANCE · 考勤治理</div>
+            <h2>班级出勤统计</h2>
+            <p>早自习迟到 · 午休后迟到 · 旷课，一并纳入班级考勤台账，按月、按学期留痕可查。</p>
+          </div>
+          <div class="att-controls">
+            <div class="att-seg" id="attPeriod" role="tablist" aria-label="统计周期">
+              <button type="button" class="on" data-period="month" role="tab" aria-selected="true">按月</button>
+              <button type="button" data-period="term" role="tab" aria-selected="false">按学期</button>
+            </div>
+            <select id="attMonth" class="att-month" aria-label="选择月份"></select>
+            <span class="att-range" id="attRange">—</span>
+          </div>
         </div>
-        <div class="grid-2">
+
+        <div class="att-kpis" id="attKpis"></div>
+
+        <div class="att-grid">
+          <div class="card att-card-trend">
+            <div class="card-head">
+              <h2>出勤走势</h2>
+              <div class="att-legend">
+                <span><i class="dot dot-lm"></i>早自习迟到</span>
+                <span><i class="dot dot-ln"></i>午休后迟到</span>
+                <span><i class="dot dot-ab"></i>旷课</span>
+                <span><i class="dot dot-rate"></i>出勤率</span>
+              </div>
+            </div>
+            <div class="card-body" id="attTrend"><div class="loading">加载中…</div></div>
+          </div>
+          <div class="card att-card-donut">
+            <div class="card-head"><h2>三类问题占比</h2><span class="badge" id="attIssueBadge">—</span></div>
+            <div class="card-body" id="attDonut"><div class="loading">加载中…</div></div>
+          </div>
+        </div>
+
+        <div class="att-grid att-grid-even">
           <div class="card">
-            <div class="card-head"><h2>今日未到</h2><span class="badge" id="attTodayBadge">—</span></div>
-            <div class="card-body flush" id="attToday"><div class="loading">加载中…</div></div>
+            <div class="card-head"><h2>需重点关注</h2><span class="badge" id="attRankBadge">—</span></div>
+            <div class="card-body flush" id="attRank"><div class="loading">加载中…</div></div>
           </div>
           <div class="card">
-            <div class="card-head"><h2>本周请假</h2><span class="badge" id="attLeaveBadge">—</span></div>
-            <div class="card-body flush" id="attLeave"><div class="loading">加载中…</div></div>
+            <div class="card-head">
+              <h2>异常明细</h2>
+              <div class="tools">
+                <select id="attFilter" aria-label="按类型筛选">
+                  <option value="">全部类型</option>
+                  <option value="late_morning">早自习迟到</option>
+                  <option value="late_noon">午休后迟到</option>
+                  <option value="absent">旷课</option>
+                </select>
+                <button type="button" class="btn primary" id="attMarkToggle">登记异常</button>
+              </div>
+            </div>
+            <div class="card-body flush att-records" id="attRecords"><div class="loading">加载中…</div></div>
           </div>
         </div>
+
+        <div class="card" id="dormBriefCard" style="margin-top:16px">
+          <div class="card-head">
+            <h2>每日归寝情况（安防系统简报）</h2>
+            <span class="badge" id="dormBriefBadge">—</span>
+          </div>
+          <div class="card-body" id="dormBriefBody"><div class="loading">加载中…</div></div>
+        </div>
+
+        <div class="card att-mark-card" id="attMarkCard" hidden>
+          <div class="card-head"><h2>登记出勤异常</h2><span class="hint">登记后计入当月台账</span></div>
+          <div class="card-body">
+            <div class="att-form">
+              <label>学生
+                <select id="attMarkStudent"><option value="">选择学生</option></select>
+              </label>
+              <label>日期
+                <input type="date" id="attMarkDate">
+              </label>
+              <label>异常类型
+                <select id="attMarkType">
+                  <option value="late_morning">早自习迟到</option>
+                  <option value="late_noon">午休后迟到</option>
+                  <option value="absent">旷课</option>
+                </select>
+              </label>
+              <div class="att-form-actions">
+                <button type="button" class="btn primary" id="attMarkSubmit">确认登记</button>
+                <button type="button" class="btn ghost" id="attMarkCancel">取消</button>
+              </div>
+            </div>
+            <p class="att-note-inline">同一学生同一天同一时段重复登记会覆盖原记录；请假不计入异常。</p>
+          </div>
+        </div>
+
+        <div class="card att-leaves-card">
+          <div class="card-head">
+            <h2>请假（已批）</h2>
+            <span class="badge" id="attLeaveBadge">—</span>
+          </div>
+          <div class="card-body flush" id="attLeaveList"><div class="loading">加载中…</div></div>
+        </div>
+
+        <p class="att-foot">
+          口径说明：出勤率 = 实到（含迟到）÷ 应到；请假单列不并入应到。请假明细来自家长申请与
+          电子请假单两源，按学生按日去重，标注来源；数据来源为家长端申请与电子请假单。
+        </p>
       </section>
 
       <!-- 学情预警 -->
       <section class="view" id="view-learning">
         <div class="kpis kpis-2" id="learnKpis"></div>
+        <div class="card">
+          <div class="card-head"><h2>课堂与作业（本月）</h2><span class="badge" id="learnClassBadge">—</span></div>
+          <div class="card-body" id="learnClassroom"><div class="loading">加载中…</div></div>
+        </div>
         <div id="learnLow"></div>
         <div class="card">
           <div class="card-head"><h2>需关注学生（全量）</h2><span class="badge" id="learnWatchBadge">—</span></div>
@@ -251,42 +358,79 @@
         </div>
 
         <div id="moralClassPanel">
-          <div class="moral-overview">
-            <div class="moral-overview-title">
-              <span>CLASS MORAL PULSE</span>
-              <h2 id="moralOverviewTitle">本周班级量化脉搏</h2>
-              <p>汇总全班已确认行为事件，看见每一天的进步与需要关注之处。</p>
+          <section class="moral-hero">
+            <div class="moral-hero-main">
+              <span class="moral-eyebrow">MORAL QUANTIFICATION · 班级整体</span>
+              <h2 id="moralOverviewTitle">本月班级量化</h2>
+              <p id="moralOverviewMeta">—</p>
+              <div class="moral-hero-tags">
+                <span>仅已确认事件计分</span>
+                <span>基准 100 分</span>
+                <span>不公开排名</span>
+              </div>
             </div>
-            <div class="moral-strip" id="moralStrip"></div>
-          </div>
-          <div class="card moral-chart-card">
-            <div class="card-head">
-              <h2>每日量化分布</h2>
-              <span class="badge" id="moralDailyBadge">全班 · 按天汇总</span>
+            <div class="moral-hero-score" id="moralHeroScore">
+              <span class="moral-hero-score-label">本周期净变化</span>
+              <b id="moralNetValue">—</b>
+              <small id="moralNetNote">汇总已确认事件</small>
+              <svg class="moral-hero-spark" id="moralHeroSpark" viewBox="0 0 132 40" aria-hidden="true"></svg>
             </div>
-            <div class="card-body">
-              <div class="moral-chart-key"><span><i class="gain"></i>得分曲线</span><span><i class="loss"></i>扣分曲线</span><em>悬停任意一天查看当日明细</em></div>
-              <div class="moral-chart-scroll" id="moralDailyChart"><div class="loading">加载中…</div></div>
+          </section>
+
+          <div class="moral-metrics" id="moralStrip"></div>
+
+          <section class="moral-panel moral-trend-panel">
+            <header class="moral-panel-head">
+              <div class="moral-panel-title">
+                <h3>每日量化走势</h3>
+                <p>柱为当日事件分值，实线为净变化，虚线为 7 日均线</p>
+              </div>
+              <div class="moral-legend">
+                <span><i class="lg-gain"></i>得分</span>
+                <span><i class="lg-loss"></i>扣分</span>
+                <span><i class="lg-line"></i>净变化</span>
+                <span><i class="lg-avg"></i>7 日均线</span>
+              </div>
+            </header>
+            <div class="moral-trend-wrap">
+              <div class="moral-trend" id="moralDailyChart"><div class="loading">加载中…</div></div>
+              <div class="moral-tip" id="moralTip" hidden></div>
             </div>
+            <footer class="moral-panel-foot" id="moralTrendFoot">—</footer>
+          </section>
+
+          <div class="moral-compose">
+            <section class="moral-panel">
+              <header class="moral-panel-head">
+                <div class="moral-panel-title"><h3>得分构成</h3><p>按类别汇总已确认加分</p></div>
+                <span class="moral-chip ok" id="moralGainBadge">—</span>
+              </header>
+              <div class="moral-bars" id="moralGainChart"><div class="loading">加载中…</div></div>
+            </section>
+            <section class="moral-panel">
+              <header class="moral-panel-head">
+                <div class="moral-panel-title"><h3>扣分构成</h3><p>按类别汇总已确认扣分</p></div>
+                <span class="moral-chip danger" id="moralLossBadge">—</span>
+              </header>
+              <div class="moral-bars" id="moralLossChart"><div class="loading">加载中…</div></div>
+            </section>
           </div>
-          <div class="moral-analysis-grid">
-            <div class="card moral-analysis-card">
-              <div class="card-head"><h2>得分点分析</h2><span class="badge ok" id="moralGainBadge">—</span></div>
-              <div class="card-body" id="moralGainChart"><div class="loading">加载中…</div></div>
-            </div>
-            <div class="card moral-analysis-card">
-              <div class="card-head"><h2>扣分点分析</h2><span class="badge danger" id="moralLossBadge">—</span></div>
-              <div class="card-body" id="moralLossChart"><div class="loading">加载中…</div></div>
-            </div>
-          </div>
-          <div class="card">
-            <div class="card-head"><h2>待确认事件</h2><span class="badge" id="moralPendingBadge">—</span></div>
-            <div class="card-body flush" id="moralPending"><div class="loading">加载中…</div></div>
-          </div>
-          <div class="card">
-            <div class="card-head"><h2>德育台账</h2><span class="badge" id="moralLogBadge">—</span></div>
-            <div class="card-body flush" id="moralLog"><div class="loading">加载中…</div></div>
-          </div>
+
+          <section class="moral-panel">
+            <header class="moral-panel-head">
+              <div class="moral-panel-title"><h3>待确认事件</h3><p>确认后计入班级量化，作废则仅留痕</p></div>
+              <span class="moral-chip" id="moralPendingBadge">—</span>
+            </header>
+            <div class="moral-table" id="moralPending"><div class="loading">加载中…</div></div>
+          </section>
+
+          <section class="moral-panel">
+            <header class="moral-panel-head">
+              <div class="moral-panel-title"><h3>德育台账</h3><p>最近事件留痕，按时间倒序</p></div>
+              <span class="moral-chip" id="moralLogBadge">—</span>
+            </header>
+            <div class="moral-table" id="moralLog"><div class="loading">加载中…</div></div>
+          </section>
         </div>
 
         <div id="moralStudentsPanel" hidden>
@@ -316,8 +460,79 @@
         </div>
       </section>
 
+      <!-- 课堂天地 -->
+      <section class="view" id="view-timetable">
+        <div class="tt-hero">
+          <div class="tt-hero-text">
+            <div class="tt-kicker">CLASSROOM UNIVERSE · 课堂天地</div>
+            <h2 id="ttTitle">课程表</h2>
+            <p>教务处统一排定后下发 · 班主任只读查看 · 如需调请联系教务处</p>
+          </div>
+          <div class="tt-controls">
+            <span class="tt-term" id="ttTerm">—</span>
+            <button type="button" class="btn ghost" id="ttRefresh">刷新</button>
+            <button type="button" class="btn" id="ttExportXlsx">导出 Excel</button>
+            <button type="button" class="btn primary" id="ttExportPdf">导出 PDF</button>
+          </div>
+        </div>
+
+        <div class="tt-grid-wrap">
+          <div class="tt-grid" id="ttGrid"><div class="loading">加载中…</div></div>
+        </div>
+
+        <div class="tt-kpis" id="ttKpis"></div>
+
+        <div class="tt-note">
+          课程表由教务处统一排定 · 每格展示科目（上）与授课教师（下） · 灰色格位为当日该时段无课
+        </div>
+      </section>
+
       <!-- 家校协同 -->
       <section class="view" id="view-family">
+        <div class="card">
+          <div class="card-head">
+            <h2>分享给学生家长</h2>
+            <span class="hint">家长凭学生生成的 6 位登录码查看</span>
+          </div>
+          <div class="card-body">
+            <div class="tools" style="flex-wrap:wrap;gap:8px">
+              <select id="famStudent"><option value="">选择学生</option></select>
+              <select id="famShareCategory">
+                <option value="performance">在校表现</option>
+                <option value="study">学习</option>
+                <option value="life">生活</option>
+                <option value="exam">考试</option>
+                <option value="notice">通知提醒</option>
+              </select>
+              <select id="famShareDays">
+                <option value="7">7 天有效</option>
+                <option value="3">3 天有效</option>
+                <option value="14">14 天有效</option>
+                <option value="0">长期有效</option>
+              </select>
+            </div>
+            <input id="famShareTitle" maxlength="60" placeholder="标题，如：期中考试成绩与建议"
+                   style="margin-top:10px;width:100%">
+            <textarea id="famShareContent" rows="3" maxlength="1000"
+                      placeholder="如实填写在校表现 / 学习 / 生活 / 考试情况；不写分数排名"
+                      style="margin-top:8px;width:100%"></textarea>
+            <div class="tools" style="margin-top:10px">
+              <button type="button" class="btn primary" id="famSharePublish">发布分享</button>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>已发布给家长</h2><span class="badge" id="famShareBadge">—</span></div>
+          <div class="card-body flush" id="famShareList"><div class="loading">加载中…</div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>成绩查看申请</h2><span class="badge" id="famScoreBadge">—</span></div>
+          <div class="card-body flush" id="famScoreBody"><div class="loading">加载中…</div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>家长请假审批</h2><span class="badge" id="famLeaveBadge">—</span></div>
+          <div class="card-body flush" id="famLeaveBody"><div class="loading">加载中…</div></div>
+        </div>
         <div class="card">
           <div class="card-head">
             <h2>登记家校沟通</h2>
@@ -496,6 +711,7 @@
 
 <input type="file" id="fileInput" accept=".xlsx" hidden>
 <div id="toast" class="toast"></div>
-<script src="/static/head_teacher_workbench/app.js?v=20261125modal7"></script>
+<script src="/static/notifications/notif.js?v=20261128n1"></script>
+<script src="/static/head_teacher_workbench/app.js?v=20261213timetable1"></script>
 </body>
 </html>

@@ -1,0 +1,14 @@
+[Unit]
+Description=campus_pro 双机数据库同步（台式机主库 → 主云镜像）
+After=network-online.target campus-website.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/opt/campus_pro
+Environment=ROOT=/opt/campus_pro
+Environment=SYNC_LOCAL=1
+ExecStart=/opt/campus_pro/tools/db_sync_cron.sh
+# 同步失败不回滚主库，也不重复拉起；日志见 /opt/campus_pro/logs/db_sync.log
+TimeoutStartSec=900

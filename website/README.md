@@ -50,6 +50,7 @@ cd .. && python -m tasks.interfaces.worker
 | `HEAD_TEACHER_WORKBENCH_RESPONSE_PREFIX` | 响应 key 前缀 |
 | `HEAD_TEACHER_WORKBENCH_REQUEST_TIMEOUT_SECONDS` | Web 等待上限，默认 5s |
 | `HEAD_TEACHER_WORKBENCH_RESPONSE_TTL_SECONDS` | 响应 key 存活，默认 30s |
+| `DORM_BRIEF_API_KEY` | 归寝简报自动对接接口密钥（`POST /api/v1/dorm/brief/push` 的 `X-Api-Key`），未配置时该接口返回 503 |
 
 ## 错误语义
 
@@ -60,6 +61,17 @@ cd .. && python -m tasks.interfaces.worker
 | 响应损坏或 request_id 不匹配 | 502 `bad_worker_response` |
 
 写请求只投递一次，超时不自动重放。
+
+## 归寝简报接收（安防系统）
+
+双输入模式接收每日学生归寝统计简报，校验入库后同步展示至班主任工作台「每日归寝情况」：
+
+- 手动录入：`/api/v1/dorm/brief/entry` 页面粘贴简报文本，自动解析入库；
+- 自动对接：`POST /api/v1/dorm/brief/push`（`X-Api-Key` 鉴权，单次 ≤2000 条，幂等覆盖）；
+- 工作台展示：`/api/v1/dorm/brief/latest`、`/api/v1/dorm/brief/history`；
+- 追溯：`/api/v1/dorm/brief/logs` 操作日志。
+
+接口文档：`docs/归寝简报接口文档.md`。
 
 ## 测试
 

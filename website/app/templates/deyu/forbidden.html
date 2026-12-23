@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>权限不足 · 政教处工作台</title>
+<style>
+  :root{--red:#4A0C0C;--red-dark:#2D0606;--gold:#C9A84C;--paper:#F4F1EA;
+    --ink:#1E1C19;--sub:#6E675C;--muted:#9A9386;--line:#E7E1D5}
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font:14px/1.7 "PingFang SC","Microsoft YaHei","Helvetica Neue",sans-serif;
+    display:flex;align-items:center;justify-content:center;padding:24px}
+  .sheet{width:100%;max-width:430px;background:#fff;border:1px solid var(--line);
+    border-radius:10px;box-shadow:0 18px 48px rgba(74,12,12,.14);overflow:hidden}
+  .sheet-head{background:linear-gradient(150deg,var(--red-dark),var(--red));color:#F7F2E8;
+    padding:16px 22px;display:flex;align-items:center;gap:10px}
+  .seal{width:30px;height:30px;border-radius:6px;background:linear-gradient(145deg,#C9A84C,#A9862F);
+    color:#3A0A0A;display:flex;align-items:center;justify-content:center;font-weight:700;
+    font-family:"STKaiti","KaiTi",serif}
+  .sheet-head b{font-size:14px;letter-spacing:.08em;font-weight:600}
+  .sheet-body{padding:30px 26px 8px;text-align:center}
+  .ico{width:52px;height:52px;margin:0 auto 14px;border-radius:50%;background:#FBEAE8;color:#B03A2E;
+    font-size:27px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  h1{margin:0 0 10px;font-size:17px;color:var(--red);letter-spacing:.06em}
+  p{margin:0 0 10px;font-size:13px;color:var(--sub);line-height:1.8}
+  .who{display:inline-block;margin:2px 0 14px;padding:4px 12px;border-radius:20px;
+    background:#F7F2E7;color:#6B4A10;font-size:12px}
+  .foot{display:flex;gap:10px;justify-content:center;padding:6px 26px 26px;flex-wrap:wrap}
+  a.btn{display:inline-block;text-decoration:none;padding:8px 18px;border-radius:4px;font-size:13px;
+    border:1px solid var(--line);color:var(--ink);background:#fff;transition:all .16s ease}
+  a.btn:hover{border-color:var(--gold)}
+  a.btn.primary{background:linear-gradient(145deg,#5C1010,var(--red));color:#F7EFD8;border-color:transparent}
+  a.btn.primary:hover{filter:brightness(1.08)}
+</style>
+</head>
+<body>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="denyTitle">
+    <div class="sheet-head"><span class="seal">德</span><b>政教处工作台</b></div>
+    <div class="sheet-body">
+      <div class="ico" aria-hidden="true">!</div>
+      <h1 id="denyTitle">权限不足，无法访问</h1>
+      <p>政教处工作台仅对持有「政教处」角色标识的账号开放，当前账号不具备该权限，已拦截本次访问。</p>
+      {% if who %}<span class="who">{{ who }}{% if category %} · {{ category }}{% endif %}</span>{% endif %}
+      <p>如需使用，请联系管理员在「学校账号」中调整角色后重新登录。</p>
+    </div>
+    <div class="foot">
+      <a class="btn primary" href="{{ home_url }}">返回我的首页</a>
+      <a class="btn" href="/api/v1/logout">重新登录</a>
+    </div>
+  </div>
+</body>
+</html>

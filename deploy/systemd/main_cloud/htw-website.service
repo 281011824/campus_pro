@@ -1,3 +1,4 @@
+# 【历史副本 · 勿再部署】现网入口为 19003 / 云端 127.0.0.1:5005（campus-website.service）
 [Unit]
 Description=Head Teacher Workbench Website (FastAPI, main cloud)
 After=network-online.target htw-redis.service

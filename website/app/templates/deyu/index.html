@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>政教处工作台 · 京山市中等职业技术学校</title>
-<link rel="stylesheet" href="/static/deyu/app.css?v=20261123e">
+<link rel="stylesheet" href="/static/deyu/app.css?v=20261129j">
 <style>
 .dc-axis{font-size:8px !important;fill:#c94a4a !important}
 .dc-trend svg{width:auto !important;min-width:100% !important;height:auto !important}
@@ -32,7 +32,8 @@
       <button type="button" data-view="records">德育登记</button>
       <button type="button" data-view="stats">全校统计</button>
       <div class="nav-sep"></div>
-      <button type="button" data-view="roster">名单与寝室</button>
+      <button type="button" data-view="students">学生名单</button>
+      <button type="button" data-view="dorms">寝室安排</button>
     </nav>
     <div class="side-foot">
       <div class="who">
@@ -162,16 +163,44 @@
           </div>
         </div>
 
-        <div class="card">
-          <div class="card-head"><h2>最近登记</h2><span class="badge">最近 100 条</span></div>
-          <div class="card-body flush">
-            <div class="tbl-scroll">
-              <table>
-                <thead><tr><th>事件日期</th><th>班级 / 学生</th><th>指标</th><th>分值</th><th>状态</th><th>事实</th><th>登记人</th></tr></thead>
-                <tbody id="recentBody"></tbody>
-              </table>
+        <div class="tabs" id="recordTabs">
+          <button type="button" class="on" data-rtab="recent">最近登记</button>
+          <button type="button" data-rtab="void">已作废记录</button>
+        </div>
+
+        <div id="recentPanel">
+          <div class="card">
+            <div class="card-head"><h2>最近登记</h2><span class="badge" id="recentCount">最近 100 条 · 不含已作废</span></div>
+            <div class="card-body flush">
+              <div class="tbl-scroll">
+                <table>
+                  <thead><tr><th>事件日期</th><th>班级 / 学生</th><th>指标</th><th>分值</th><th>状态</th><th>事实</th><th>登记人</th><th>操作</th></tr></thead>
+                  <tbody id="recentBody"></tbody>
+                </table>
+              </div>
+              <div class="loading" id="recentEmpty" hidden>暂无登记记录</div>
             </div>
-            <div class="loading" id="recentEmpty" hidden>暂无登记记录</div>
+          </div>
+        </div>
+
+        <div id="voidPanel" hidden>
+          <div class="card">
+            <div class="card-head">
+              <h2>已作废记录</h2>
+              <span class="badge danger" id="voidCount">0 条</span>
+            </div>
+            <div class="card-body flush">
+              <div class="tbl-scroll">
+                <table>
+                  <thead><tr><th>事件日期</th><th>班级 / 学生</th><th>指标</th><th>分值</th><th>状态</th><th>事实</th><th>登记人</th><th>操作</th></tr></thead>
+                  <tbody id="voidBody"></tbody>
+                </table>
+              </div>
+              <div class="loading" id="voidEmpty" hidden>暂无已作废记录</div>
+            </div>
+            <div class="card-body">
+              <span class="hint">作废记录不计分、不流转至班主任确认与后续业务模块；点击「恢复」可回到最近登记，仅政教处与教官寝管可查看。</span>
+            </div>
           </div>
         </div>
       </section>
@@ -225,14 +254,25 @@
         </div>
 
         <div class="card">
-          <div class="card-head"><h2>班级净分对比</h2><span class="badge">点击条形图筛选班级 · 区间不排名</span></div>
+          <div class="card-head">
+            <h2>班级净分对比</h2>
+            <div class="toolbar" style="margin:0;gap:8px">
+              <div class="dc-seg" id="statClassMetric" role="tablist" aria-label="对比维度">
+                <button type="button" class="on" data-metric="net" role="tab" aria-selected="true">净分</button>
+                <button type="button" data-metric="positive" role="tab" aria-selected="false">加分</button>
+                <button type="button" data-metric="negative" role="tab" aria-selected="false">扣分</button>
+                <button type="button" data-metric="percap" role="tab" aria-selected="false">人均净分</button>
+              </div>
+              <span class="badge">按维度排序 · 点击条形筛选班级</span>
+            </div>
+          </div>
           <div class="card-body">
             <div id="statClassBars"></div>
           </div>
           <div class="card-body flush">
             <div class="tbl-scroll">
               <table>
-                <thead><tr><th>班级</th><th>净分</th><th>加 / 扣分</th><th>区间</th></tr></thead>
+                <thead><tr><th>排名</th><th>班级</th><th>净分</th><th>加分 / 扣分</th><th>人均</th><th>区间</th></tr></thead>
                 <tbody id="statClassBody"></tbody>
               </table>
             </div>
@@ -242,14 +282,8 @@
       </section>
 
       <!-- 名单与寝室 -->
-      <section class="view" id="view-roster">
-        <div class="tabs" id="rosterTabs">
-          <button type="button" class="on" data-tab="students">学生名单与学号</button>
-          <button type="button" data-tab="dorms">寝室分配</button>
-        </div>
-
-        <!-- 名单页 -->
-        <div id="rosterStudents">
+      <!-- 学生名单 -->
+      <section class="view" id="view-students">
           <div class="toolbar">
             <label class="fl">班级
               <select id="rosterClass"></select>
@@ -277,6 +311,7 @@
               <div class="tbl-scroll">
                 <table>
                   <thead><tr>
+                    <th class="mono" style="width:48px">序号</th>
                     <th style="width:36px"><input type="checkbox" id="rosterPickAll" aria-label="全选"></th>
                     <th>学号</th><th>姓名</th><th>性别</th><th>专业</th><th>年级</th><th>班级</th>
                     <th>宿舍号</th><th>住宿类型</th><th>家长姓名</th><th>家长关系</th>
@@ -331,40 +366,67 @@
               <div class="loading" id="numberEmpty">选择班级后点击「生成预览」，预览不写入数据库。</div>
             </div>
           </div>
-        </div>
+      </section>
 
-        <!-- 寝室页 -->
-        <div id="rosterDorms" hidden>
-          <div class="toolbar">
+      <!-- 寝室安排 -->
+      <section class="view" id="view-dorms">
+          <div class="toolbar dorm-toolbar">
             <label class="fl">班级
               <select id="dormClass"></select>
             </label>
+            <div class="seg-group" id="dormBuildingBtns" role="group" aria-label="楼栋切换"></div>
+            <div class="seg-group" id="dormFloorBtns" role="group" aria-label="楼层切换"></div>
             <span class="spacer"></span>
-            <span class="hint" id="dormHint">先选寝室，再勾选学生；性别与余量不满足将整单拒绝。</span>
+            <span class="hint" id="dormHint">3/4 号楼男寝 · 5/6 号楼女寝；1 层 27 间，2-6 层各 28 间。</span>
           </div>
 
-          <div class="card">
-            <div class="card-head"><h2>寝室</h2><span class="badge" id="dormBadge">0 间</span></div>
-            <div class="card-body">
-              <div class="dorm-grid" id="dormGrid"></div>
-              <div class="loading" id="dormEmpty" hidden>暂无寝室，请先在管理台维护</div>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-head"><h2>学生</h2><span class="badge" id="dormPickBadge">已选 0 人</span></div>
-            <div class="card-body">
-              <div class="toolbar">
-                <button type="button" class="btn primary" id="dormAssign" disabled>分配到所选寝室</button>
-                <button type="button" class="btn danger" id="dormUnassign" disabled>移出寝室</button>
-                <span class="spacer"></span>
-                <span class="hint" id="dormSelHint">未选择寝室</span>
+          <div class="dorm-layout">
+            <!-- 上半区：楼层平面图 -->
+            <div class="card dorm-plan-card">
+              <div class="card-head">
+                <h2>楼层平面图</h2>
+                <span class="badge" id="dormPlanBadge">加载中…</span>
               </div>
-              <div class="stu-pick" id="dormStudents"></div>
-              <div class="loading" id="dormStuEmpty">请选择班级</div>
+              <div class="card-body flush">
+                <div class="dorm-plan-scroll" id="dormPlanScroll"></div>
+                <div class="loading" id="dormPlanEmpty" hidden>暂无寝室数据</div>
+              </div>
+              <div class="card-foot">
+                <span class="hint" id="dormPlanFoot"></span>
+                <span class="hint">走廊为中轴线，两侧寝室对向分布；点击任意寝室查看详情</span>
+              </div>
+            </div>
+
+            <!-- 侧边：选中班级寝室清单 -->
+            <aside class="card dorm-side">
+              <div class="card-head">
+                <h2>班级寝室</h2>
+                <span class="badge" id="dormClassBadge">未选班级</span>
+              </div>
+              <div class="card-body" id="dormClassPanel">
+                <div class="dorm-side-empty">
+                  <b>选择班级后显示</b>
+                  <p>平面图中该班寝室会以红色外框标注，此处列出男、女生寝室号。</p>
+                </div>
+              </div>
+            </aside>
+          </div>
+
+          <!-- 下半区：寝室详情 + 学生管理 -->
+          <div class="card">
+            <div class="card-head">
+              <h2 id="dormDetailTitle">寝室详情</h2>
+              <span class="badge" id="dormDetailBadge">未选择</span>
+            </div>
+            <div class="card-body">
+              <div id="dormDetailBody">
+                <div class="empty-state">
+                  <b>点击楼层剖面中的寝室</b>
+                  <p>选中任意寝室后，这里展示该寝室内已入住学生的完整信息，并可进行分配、移出、编辑与删除操作。</p>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
       </section>
 
     </main>
@@ -382,6 +444,18 @@
     <div class="modal-foot">
       <button type="button" class="btn" id="formCancel">取消</button>
       <button type="button" class="btn primary" id="formSubmit">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 权限不足 -->
+<div class="modal" id="denyModal" hidden>
+  <div class="modal-box deny-box">
+    <div class="deny-ico" aria-hidden="true">!</div>
+    <h3 class="deny-title">权限不足</h3>
+    <p class="deny-text" id="denyText">当前账号没有「政教处」角色，无法访问政教处工作台。</p>
+    <div class="modal-foot">
+      <button type="button" class="btn primary" id="denyBack">返回我的首页</button>
     </div>
   </div>
 </div>
@@ -425,8 +499,8 @@
 </div>
 
 <div id="toast" class="toast"></div>
-<script src="/static/deyu/charts.js?v=20261125compact"></script>
-<script src="/static/deyu/app.js?v=20261123k"></script>
+<script src="/static/deyu/charts.js?v=20261129rank1"></script>
+<script src="/static/deyu/app.js?v=20261129rank1"></script>
 </body>
 </html>
 

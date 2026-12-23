@@ -22,6 +22,7 @@
 #   CAMPUS_STOP_TIMEOUT       优雅停止等待秒数，默认 20
 #   CAMPUS_HEALTH_TIMEOUT     单次健康检查超时秒数，默认 5
 #   CAMPUS_RETRY_DELAY        启动重试间隔秒数，默认 2
+#   CAMPUS_LOG_MAX_MB         日志轮转阈值（MB），默认 10；start/restart 前自动轮转
 
 EXIT_OK=0
 EXIT_USAGE=2
@@ -37,6 +38,8 @@ EXIT_CONFIG=8
 
 SCRIPTS_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 PROJECT_ROOT="${CAMPUS_PROJECT_ROOT:-$(cd -- "$SCRIPTS_DIR/.." && pwd)}"
+# shellcheck source=logs.sh
+source "$(dirname -- "${BASH_SOURCE[0]}")/logs.sh"
 ENV_FILE="${CAMPUS_ENV_FILE:-$PROJECT_ROOT/campus.env}"
 RUN_MODE="${CAMPUS_RUN_MODE:-auto}"
 START_RETRIES="${CAMPUS_START_RETRIES:-3}"
@@ -71,6 +74,7 @@ campus_pro $SERVICE_NAME 服务控制脚本
 
 运行模式: auto | systemd | direct（当前配置: $RUN_MODE）
 配置文件: $ENV_FILE
+日志: $LOG_FILE（超过 CAMPUS_LOG_MAX_MB，默认 10MB 时启动前自动轮转）
 退出码: 0=成功 2=用法错误 3=未运行 4=不健康 5=启动失败 6=停止失败 7=依赖缺失 8=配置错误
 EOF
     if declare -F service_usage_extra >/dev/null 2>&1; then
@@ -98,6 +102,8 @@ service_load_environment() {
     export DB_PATH="${DB_PATH:-$PROJECT_ROOT/runtime/dywork.db}"
     LOG_DIR="${CAMPUS_LOG_DIR:-${APP_LOG_OUTDIR:-$PROJECT_ROOT/logs}}"
     LOG_FILE="$LOG_DIR/$SERVICE_NAME.log"
+    # 加载日志管理配置（轮转阈值、保留天数、归档目录等）
+    logs_load_config || return "$EXIT_CONFIG"
 }
 
 service_initialize() {
@@ -489,7 +495,28 @@ systemd_start() {
     return "$EXIT_START_FAILED"
 }
 
+# 启动前检查自身日志是否超过阈值（默认 10MB），超限则自动轮转出新日志文件。
+# 返回非 0 表示轮转失败；调用方须显式提示，不得静默吞掉。
+service_autorotate_log() {
+    [[ -f "$LOG_FILE" ]] || return 0
+    local size backup
+    size="$(logs_file_size "$LOG_FILE")"
+    ((size <= LOG_MAX_SIZE)) && return 0
+    backup="$LOG_DIR/$(logs_rotate_name "$LOG_FILE")"
+    if [[ "$MODE" == "direct" ]] && locate_direct_pid 0; then
+        # 服务进程仍持有追加写 fd：改名会让进程继续写旧文件、新日志永远为空，
+        # 因此必须复制截断。
+        logs_copy_truncate "$LOG_FILE" "$backup" || return 1
+    else
+        logs_rename_rotate "$LOG_FILE" "$backup" || return 1
+    fi
+    echo "[$SERVICE_NAME] 日志超过 ${LOG_MAX_MB}MB，已自动轮转: $(basename "$backup")"
+}
+
 service_start() {
+    if ! service_autorotate_log; then
+        echo "[$SERVICE_NAME] 日志自动轮转失败（阈值 ${LOG_MAX_MB}MB），继续启动；请手动检查: $LOG_FILE" >&2
+    fi
     if [[ "$MODE" == "systemd" ]]; then
         systemd_start
     else

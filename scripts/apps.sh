@@ -22,13 +22,19 @@
 #   force-kill  按逆序强制终止；已停止的模块幂等返回
 #   status      批量显示 PID、运行模式、日志位置和健康状态
 #   health      批量执行健康检查
+#   log-status  查看日志目录占用与文件清单（整目录操作，不接受模块参数）
+#   log-rotate  超过阈值（默认 10MB）的日志自动轮转为新文件
+#   log-clean   清理过期轮转历史日志（透传 --days N / --keep N 给 logs.sh）
+#   log-archive 打包归档轮转历史日志（透传 --days N / --all 给 logs.sh）
 #
 # 示例:
-#   ./scripts/apps.sh start                    # 一键启动全部
+#   ./scripts/apps.sh start                    # 一键启动全部（启动前自动检查日志轮转）
 #   ./scripts/apps.sh stop                     # 一键停止全部
 #   ./scripts/apps.sh status                   # 批量状态查询
 #   ./scripts/apps.sh restart website          # 仅重启 Website
 #   ./scripts/apps.sh health redis worker      # 批量检查指定服务
+#   ./scripts/apps.sh log-status               # 日志占用查看
+#   ./scripts/apps.sh log-rotate               # 日志轮转
 #   CAMPUS_RUN_MODE=direct ./scripts/apps.sh start
 #
 # 环境:
@@ -54,9 +60,12 @@ campus_pro 服务总控
 
 用法:
   ./scripts/apps.sh {start|stop|restart|force-kill|status|health} [all|redis|worker|website ...]
+  ./scripts/apps.sh {log-status|log-rotate|log-clean|log-archive} [logs.sh 选项]
 
 缺省模块为 all。start/restart 按 redis -> worker -> website 启动，
 stop/force-kill 按 website -> worker -> redis 停止。
+start 前会自动对全部日志做一次轮转检查（超过 10MB 即轮转，失败仅告警不阻断）。
+log-* 命令作用于整个日志目录，不接受模块参数，详见 ./scripts/logs.sh --help。
 单模块更多配置可执行: ./scripts/<模块>.sh --help
 EOF
 }
@@ -103,6 +112,11 @@ case "$ACTION" in
         ;;
     start|stop|restart|force-kill|status|health)
         ;;
+    log-status|log-rotate|log-clean|log-archive)
+        # 日志命令作用于整个日志目录，与模块选择无关
+        "$SCRIPT_DIR/logs.sh" "${ACTION#log-}" "$@"
+        exit $?
+        ;;
     *)
         usage >&2
         exit 2
@@ -134,6 +148,10 @@ fi
 overall=0
 case "$ACTION" in
     start)
+        # 启动前对全部日志做一次轮转检查（含应用自写的 access/error 日志）；
+        # 失败仅告警，不阻断服务启动。
+        "$SCRIPT_DIR/logs.sh" rotate \
+            || echo "日志轮转检查失败（不影响启动，可稍后执行 log-rotate 处理）" >&2
         OPERATION_ORDER=("${START_ORDER[@]}")
         run_batch start || overall=$?
         ;;

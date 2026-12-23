@@ -31,7 +31,10 @@ campus_pro/                      ← 仓库根（部署目录同名 /opt/campus_
 │   ├── website.sh               ← Website 独立控制（默认 127.0.0.1:5005）
 │   ├── worker.sh                ← Worker 独立控制（Redis 队列消费）
 │   ├── redis.sh                 ← 专用 Redis 独立控制（默认 127.0.0.1:6381）
-│   └── lib/service.sh           ← 共用实现：PID / 日志 / 锁 / 重试 / 退出码
+│   ├── logs.sh                  ← 日志管理：轮转 / 清理 / 归档 / 占用查看
+│   └── lib/                     ← 共用实现
+│       ├── service.sh           ←   PID / 日志 / 锁 / 重试 / 退出码
+│       └── logs.sh              ←   日志大小检查 / 轮转历史识别 / 轮转原语
 │
 ├── tasks/                       ← 业务层（分层模块化单体）
 │   ├── README.md                ← 分层约定 + 角色模块映射
@@ -182,6 +185,42 @@ campus_pro/                      ← 仓库根（部署目录同名 /opt/campus_
 
 批量执行返回各模块中最高的非零退出码。
 
+### 日志管理
+
+`scripts/logs.sh` 统一管理 `logs/` 目录（含应用自写的 `access.log`/`error.log`/`db_sync.log`
+与直管模式服务日志），也可通过总控 `apps.sh log-*` 调用：
+
+```bash
+./scripts/logs.sh status                 # 日志文件清单、大小与目录总占用
+./scripts/logs.sh rotate                 # 超过阈值（默认 10MB）的日志轮转为新文件
+./scripts/logs.sh clean                  # 删除 30 天前的轮转历史日志
+./scripts/logs.sh clean --days 7         # 自定义保留天数
+./scripts/logs.sh clean --keep 5         # 每类日志仅保留最近 5 个历史文件
+./scripts/logs.sh archive                # 将 7 天前的历史日志打包到 logs/archive/ 并删除原文件
+./scripts/logs.sh archive --all          # 打包全部轮转历史日志
+
+./scripts/apps.sh log-status             # 总控入口，等价于 logs.sh status
+./scripts/apps.sh log-rotate
+./scripts/apps.sh log-clean --keep 5
+```
+
+自动轮转（无需人工干预的两个触发点）：
+
+- `apps.sh start` 启动前对全部日志做一次阈值检查，超限即轮转（失败仅告警，不阻断启动）；
+- 单服务脚本 `start`/`restart` 前检查自身日志，超限即轮转。
+  服务未运行时用改名轮转（无数据丢失）；进程仍持有日志 fd 时用复制截断
+  （代价是截断瞬间的少量尾部内容可能丢失）。
+
+活动日志（`access.log` 等）只会被 `rotate` 截断，`clean`/`archive` 永不删除；
+轮转历史文件按名称识别（兼容 `<名称>.<YYYYmmdd-HHMMSS>.log` 与旧格式
+`<名称>.<YYYY-MM-DD_HH-MM-SS>[_<pid>].log`）。归档打包先校验 tar 完整性再删除原文件。
+
+建议 crontab 每日定时执行（配合 systemd 模式下 journal 之外的文件日志）：
+
+```cron
+10 4 * * * /opt/campus_pro/scripts/logs.sh rotate >>/dev/null && /opt/campus_pro/scripts/logs.sh clean && /opt/campus_pro/scripts/logs.sh archive
+```
+
 ### 常用环境变量
 
 | 变量 | 默认 | 说明 |
@@ -189,7 +228,11 @@ campus_pro/                      ← 仓库根（部署目录同名 /opt/campus_
 | `CAMPUS_RUN_MODE` | `auto` | `auto` / `systemd` / `direct` |
 | `CAMPUS_ENV_FILE` | `campus.env` | 业务环境文件 |
 | `CAMPUS_PID_DIR` | `runtime/pids` | PID 与锁目录 |
-| `CAMPUS_LOG_DIR` | `APP_LOG_OUTDIR` → `logs/` | 直管模式日志目录 |
+| `CAMPUS_LOG_DIR` | `APP_LOG_OUTDIR` → `logs/` | 日志目录 |
+| `CAMPUS_LOG_MAX_MB` | `10` | 日志轮转阈值（MB），超限自动轮转 |
+| `CAMPUS_LOG_RETENTION_DAYS` | `30` | 轮转历史保留天数（clean 默认值） |
+| `CAMPUS_LOG_ARCHIVE_DAYS` | `7` | 归档打包天数门槛（archive 默认值） |
+| `CAMPUS_LOG_ARCHIVE_DIR` | `<日志目录>/archive` | 归档输出目录 |
 | `CAMPUS_WEBSITE_PORT` | `5005` | Website 端口（禁止改为 5000） |
 | `CAMPUS_WEBSITE_WORKERS` | `2` | Uvicorn worker 数 |
 | `CAMPUS_REDIS_PORT` | `6381` | 专用 Redis 端口 |
